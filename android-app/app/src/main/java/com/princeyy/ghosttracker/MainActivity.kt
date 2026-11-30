@@ -1,10 +1,13 @@
 package com.princeyy.ghosttracker
 
+import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.text.Editable
@@ -14,8 +17,10 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -23,8 +28,6 @@ import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.tabs.TabLayout
 import com.princeyy.ghosttracker.databinding.ActivityMainBinding
 import com.princeyy.ghosttracker.engine.UsageAnalyzer
-import com.princeyy.ghosttracker.forensics.VaultFileScanner
-import com.princeyy.ghosttracker.forensics.VaultFolderTrace
 import com.princeyy.ghosttracker.license.DiscordNotifier
 import com.princeyy.ghosttracker.license.LicenseManager
 import com.princeyy.ghosttracker.model.AppCategory
@@ -32,11 +35,18 @@ import com.princeyy.ghosttracker.model.AppUsageInfo
 import com.princeyy.ghosttracker.ui.AppAdapter
 import com.princeyy.ghosttracker.util.FormatUtils
 import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
 /**
  * Main Forensic Dashboard Activity with HWID & Discord License Protection.
- * Auto-locks once approved time or scan limits expire.
+ * Features:
+ *   - Uninstalled Ghost App Detection
+ *   - Installer Source Detection (Play Store vs Sideloaded Chrome / WhatsApp APK)
+ *   - Background Running Packages Identification
+ *   - com.android.shell Deep Trigger Forensic Attribution
+ *   - Deep Tamper & Bootloader Verification
  *
  * Developed and Designed by Princeyy
  */
@@ -50,7 +60,11 @@ class MainActivity : AppCompatActivity() {
     private var currentQuery = ""
     private var currentTimeWindowDays = 7
     private var currentDataset = listOf<AppUsageInfo>()
-    private var currentVaultTraces = listOf<VaultFolderTrace>()
+    private var currentSort = AppAdapter.SortOption.DEFAULT
+
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { /* Permission granted or denied */ }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -65,11 +79,22 @@ class MainActivity : AppCompatActivity() {
         setupSearch()
         setupActions()
         setupLicenseGate()
+        requestNotificationPermissionIfNeeded()
     }
 
     override fun onResume() {
         super.onResume()
         checkLicenseAndProceed()
+    }
+
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED
+            ) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
     }
 
     private fun checkLicenseAndProceed() {
@@ -106,7 +131,6 @@ class MainActivity : AppCompatActivity() {
             lifecycleScope.launch {
                 val sentWebhook = DiscordNotifier.sendDiscordWebhookRequest(hwid, tag, "Standard Access")
                 if (!sentWebhook) {
-                    // If no webhook configured, open Discord directly
                     DiscordNotifier.openDiscord(this@MainActivity)
                 } else {
                     Toast.makeText(this@MainActivity, "Access request dispatched to Princeyy on Discord!", Toast.LENGTH_LONG).show()
@@ -180,17 +204,19 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupTabs() {
-        binding.tabLayoutFilter.addTab(binding.tabLayoutFilter.newTab().setText("👻 Uninstalled (0)"))
+        binding.tabLayoutFilter.addTab(binding.tabLayoutFilter.newTab().setText("👻 Ghosts (0)"))
+        binding.tabLayoutFilter.addTab(binding.tabLayoutFilter.newTab().setText("📦 Sideloaded (0)"))
+        binding.tabLayoutFilter.addTab(binding.tabLayoutFilter.newTab().setText("🔄 Background (0)"))
         binding.tabLayoutFilter.addTab(binding.tabLayoutFilter.newTab().setText("📱 Installed (0)"))
-        binding.tabLayoutFilter.addTab(binding.tabLayoutFilter.newTab().setText("🔒 Vaults & Dating (0)"))
         binding.tabLayoutFilter.addTab(binding.tabLayoutFilter.newTab().setText("All (0)"))
 
         binding.tabLayoutFilter.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
             override fun onTabSelected(tab: TabLayout.Tab?) {
                 currentFilterMode = when (tab?.position) {
                     0 -> AppAdapter.FilterMode.UNINSTALLED_ONLY
-                    1 -> AppAdapter.FilterMode.INSTALLED_ONLY
-                    2 -> AppAdapter.FilterMode.VAULTS_AND_DATING
+                    1 -> AppAdapter.FilterMode.SIDELOADED_ONLY
+                    2 -> AppAdapter.FilterMode.BACKGROUND_ACTIVE
+                    3 -> AppAdapter.FilterMode.INSTALLED_ONLY
                     else -> AppAdapter.FilterMode.ALL
                 }
                 applyFilter()
@@ -236,16 +262,21 @@ class MainActivity : AppCompatActivity() {
             openUsageAccessSettings()
         }
 
+        binding.btnSortOptions.setOnClickListener {
+            showSortOptionsDialog()
+        }
+
         binding.btnExportReport.setOnClickListener {
-            exportForensicReport()
+            showExportOptionsDialog()
         }
 
         binding.btnSyncDiscord.setOnClickListener {
             syncForensicsToDiscord(isManual = true)
         }
 
-        binding.cardVaultDetection.setOnClickListener {
-            showVaultTracesDialog()
+        binding.cardShellDetection.setOnClickListener {
+            val shellApp = currentDataset.find { it.packageName == "com.android.shell" }
+            showShellForensicsDialog(shellApp)
         }
 
         binding.layoutPrinceyyBadge.setOnClickListener {
@@ -280,7 +311,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun performForensicScan() {
-        // Enforce license check before performing scan
         if (!LicenseManager.isAccessAllowed(this)) {
             showLicenseLockScreen()
             Toast.makeText(this, "🔒 Your license time or scan limit has expired! Contact Princeyy.", Toast.LENGTH_LONG).show()
@@ -292,7 +322,6 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        // Consume 1 use/scan from license quota
         LicenseManager.recordUsage(this)
         updateLicenseStatusBanner()
 
@@ -303,15 +332,13 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             try {
                 val results = analyzer.analyzeAppUsage(startTime, endTime)
-                val vaultTraces = VaultFileScanner.scanVaultTraces(this@MainActivity)
                 currentDataset = results
-                currentVaultTraces = vaultTraces
                 adapter.setData(results)
 
-                updateDashboard(results, vaultTraces)
+                updateDashboard(results)
                 applyFilter()
 
-                // Feature 5: Auto Discord Webhook Audit Sync
+                // Auto Discord Webhook Audit Sync
                 syncForensicsToDiscord(isManual = false)
             } catch (e: Exception) {
                 Toast.makeText(this@MainActivity, "Scan error: ${e.message}", Toast.LENGTH_SHORT).show()
@@ -322,14 +349,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun updateDashboard(results: List<AppUsageInfo>, vaultTraces: List<VaultFolderTrace>) {
+    private fun updateDashboard(results: List<AppUsageInfo>) {
         val ghosts = results.filter { !it.isInstalled }
         val active = results.filter { it.isInstalled }
-        val vaultsAndDating = results.filter {
-            it.category == AppCategory.SECRET_VAULT ||
-            it.category == AppCategory.DATING ||
-            it.category == AppCategory.SECRET_MESSAGING
-        }
+        val sideloaded = results.filter { it.category == AppCategory.SIDELOADED_APK }
+        val background = results.filter { it.isCurrentlyRunningBackground }
 
         val ghostFgTotal = ghosts.sumOf { it.totalForegroundTimeMs }
         val activeFgTotal = active.sumOf { it.totalForegroundTimeMs }
@@ -340,23 +364,21 @@ class MainActivity : AppCompatActivity() {
         binding.tvInstalledCount.text = active.size.toString()
         binding.tvActiveTime.text = "${FormatUtils.formatDuration(activeFgTotal)} screen time"
 
-        binding.tabLayoutFilter.getTabAt(0)?.text = "👻 Uninstalled (${ghosts.size})"
-        binding.tabLayoutFilter.getTabAt(1)?.text = "📱 Installed (${active.size})"
-        binding.tabLayoutFilter.getTabAt(2)?.text = "🔒 Vaults (${vaultsAndDating.size})"
-        binding.tabLayoutFilter.getTabAt(3)?.text = "All (${results.size})"
+        binding.tabLayoutFilter.getTabAt(0)?.text = "👻 Ghosts (${ghosts.size})"
+        binding.tabLayoutFilter.getTabAt(1)?.text = "📦 Sideloaded (${sideloaded.size})"
+        binding.tabLayoutFilter.getTabAt(2)?.text = "🔄 Background (${background.size})"
+        binding.tabLayoutFilter.getTabAt(3)?.text = "📱 Installed (${active.size})"
+        binding.tabLayoutFilter.getTabAt(4)?.text = "All (${results.size})"
 
-        // Check if any vaults/hiders or leftover storage traces were discovered
-        val vaultApps = results.filter { it.category == AppCategory.SECRET_VAULT }
-        if (vaultTraces.isNotEmpty() || vaultApps.isNotEmpty()) {
-            binding.cardVaultDetection.isVisible = true
-            binding.tvVaultWarningTitle.text = "🚨 ${vaultApps.size} Vault App(s) & ${vaultTraces.size} Storage Folder(s) Found!"
-            binding.tvVaultWarningSubtitle.text = if (vaultTraces.isNotEmpty()) {
-                "Storage traces: ${vaultTraces.take(3).joinToString { it.folderName }}"
-            } else {
-                "Apps: ${vaultApps.take(2).joinToString { it.appName }}"
-            }
+        // Check if com.android.shell was logged
+        val shellApp = results.find { it.packageName == "com.android.shell" }
+        if (shellApp != null) {
+            binding.cardShellDetection.isVisible = true
+            binding.tvShellWarningTitle.text = "⚡ com.android.shell (ADB) Activity Logged!"
+            binding.tvShellWarningSubtitle.text = shellApp.shellTriggerCorrelation
+                ?: "Privileged shell commands executed via USB or wireless terminal"
         } else {
-            binding.cardVaultDetection.isVisible = false
+            binding.cardShellDetection.isVisible = false
         }
     }
 
@@ -366,15 +388,55 @@ class MainActivity : AppCompatActivity() {
         binding.layoutEmpty.isVisible = isEmpty
         if (isEmpty) {
             binding.tvEmptyMessage.text = when (currentFilterMode) {
-                AppAdapter.FilterMode.UNINSTALLED_ONLY -> "No uninstalled apps detected in the selected timeframe."
+                AppAdapter.FilterMode.UNINSTALLED_ONLY -> "No uninstalled ghost apps detected in this timeframe."
+                AppAdapter.FilterMode.SIDELOADED_ONLY -> "No sideloaded or unknown source APKs detected."
+                AppAdapter.FilterMode.BACKGROUND_ACTIVE -> "No active background running processes detected."
                 AppAdapter.FilterMode.INSTALLED_ONLY -> "No active installed apps found."
-                AppAdapter.FilterMode.VAULTS_AND_DATING -> "No hidden vaults, hiders, or dating apps found."
                 AppAdapter.FilterMode.ALL -> "No apps match your search."
             }
         }
     }
 
+    private fun showSortOptionsDialog() {
+        val options = arrayOf(
+            "👻 Default (Ghosts & Shell Priority)",
+            "⏱️ Screen Time (Highest First)",
+            "📅 Last Used (Most Recent First)",
+            "🔄 Total Launches (Most First)",
+            "🔤 App Name (A - Z)"
+        )
+
+        val currentIdx = when (currentSort) {
+            AppAdapter.SortOption.DEFAULT -> 0
+            AppAdapter.SortOption.SCREEN_TIME_DESC -> 1
+            AppAdapter.SortOption.LAST_USED_DESC -> 2
+            AppAdapter.SortOption.LAUNCHES_DESC -> 3
+            AppAdapter.SortOption.NAME_ASC -> 4
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("Sort Forensics By")
+            .setSingleChoiceItems(options, currentIdx) { dialog, which ->
+                currentSort = when (which) {
+                    0 -> AppAdapter.SortOption.DEFAULT
+                    1 -> AppAdapter.SortOption.SCREEN_TIME_DESC
+                    2 -> AppAdapter.SortOption.LAST_USED_DESC
+                    3 -> AppAdapter.SortOption.LAUNCHES_DESC
+                    else -> AppAdapter.SortOption.NAME_ASC
+                }
+                adapter.setSortOption(currentSort)
+                dialog.dismiss()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
     private fun showAppDetailDialog(item: AppUsageInfo) {
+        if (item.packageName == "com.android.shell") {
+            showShellForensicsDialog(item)
+            return
+        }
+
         val dialog = BottomSheetDialog(this)
         val view = LayoutInflater.from(this).inflate(R.layout.dialog_app_detail, null)
         dialog.setContentView(view)
@@ -396,21 +458,23 @@ class MainActivity : AppCompatActivity() {
         tvAppName.text = item.appName
         tvPackage.text = item.packageName
 
-        // Category badge in dialog
-        if (item.category != AppCategory.GENERAL) {
-            tvCategory.text = "${item.category.badge} ${item.category.title}"
-            tvCategory.setTextColor(android.graphics.Color.parseColor(item.category.colorHex))
-            tvCategory.isVisible = true
-        } else {
-            tvCategory.isVisible = false
-        }
+        // Category & Installer details
+        tvCategory.text = "${item.category.badge} • ${item.installerSourceLabel}"
+        tvCategory.setTextColor(android.graphics.Color.parseColor(item.category.colorHex))
+        tvCategory.isVisible = true
 
         if (item.isInstalled) {
-            tvStatus.text = "INSTALLED APP"
+            val bgTag = if (item.isCurrentlyRunningBackground) " (RUNNING IN BG)" else ""
+            tvStatus.text = "INSTALLED$bgTag"
             tvStatus.setBackgroundResource(R.drawable.bg_badge_installed)
             tvStatus.setTextColor(getColor(R.color.active_green))
         } else {
-            tvStatus.text = "👻 UNINSTALLED (GHOST)"
+            val statusText = if (item.uninstalledAtMs > 0) {
+                "👻 UNINSTALLED (${FormatUtils.formatRelativeTime(item.uninstalledAtMs)})"
+            } else {
+                "👻 UNINSTALLED GHOST"
+            }
+            tvStatus.text = statusText
             tvStatus.setBackgroundResource(R.drawable.bg_badge_uninstalled)
             tvStatus.setTextColor(getColor(R.color.ghost_red_light))
         }
@@ -418,10 +482,15 @@ class MainActivity : AppCompatActivity() {
         tvFgTime.text = FormatUtils.formatDuration(item.totalForegroundTimeMs)
         tvSessions.text = "${item.sessionCount} launches"
         tvAvgSession.text = FormatUtils.formatDuration(item.avgSessionDurationMs)
-        tvLastUsed.text = FormatUtils.formatExactDateTime(item.lastTimeUsed)
+
+        if (!item.isInstalled && item.uninstalledAtMs > 0) {
+            tvLastUsed.text = "🗑️ Uninstalled: ${FormatUtils.formatExactDateTime(item.uninstalledAtMs)}"
+        } else {
+            tvLastUsed.text = FormatUtils.formatExactDateTime(item.lastTimeUsed)
+        }
         tvFirstUsed.text = FormatUtils.formatExactDateTime(item.firstTimeStamp)
 
-        // Feature 1: Forensic Launch Timeline
+        // Forensic Launch Timeline
         if (item.sessions.isNotEmpty()) {
             tvTimelineFallback.isVisible = false
             item.sessions.take(10).forEach { session ->
@@ -462,19 +531,17 @@ class MainActivity : AppCompatActivity() {
                 appendLine("═══ GhostTrack Forensics Report ═══")
                 appendLine("App Name: ${item.appName}")
                 appendLine("Package: ${item.packageName}")
-                appendLine("Category: ${if (item.category != AppCategory.GENERAL) item.category.title else "General"}")
+                appendLine("Installer Origin: ${item.installerSourceLabel}")
+                appendLine("Background Status: ${if (item.isCurrentlyRunningBackground) "RUNNING" else "STOPPED"}")
                 appendLine("Status: ${if (item.isInstalled) "INSTALLED" else "UNINSTALLED (GHOST)"}")
+                if (!item.isInstalled && item.uninstalledAtMs > 0) {
+                    appendLine("Uninstalled Timestamp: ${FormatUtils.formatExactDateTime(item.uninstalledAtMs)}")
+                }
                 appendLine("Total Foreground Time: ${FormatUtils.formatDuration(item.totalForegroundTimeMs)}")
                 appendLine("Total Sessions: ${item.sessionCount}")
                 appendLine("Avg Session: ${FormatUtils.formatDuration(item.avgSessionDurationMs)}")
                 appendLine("Last Used: ${FormatUtils.formatExactDateTime(item.lastTimeUsed)}")
                 appendLine("First Seen: ${FormatUtils.formatExactDateTime(item.firstTimeStamp)}")
-                if (item.sessions.isNotEmpty()) {
-                    appendLine("--- Launch Timeline (Last ${minOf(item.sessions.size, 10)}) ---")
-                    item.sessions.take(10).forEach { s ->
-                        appendLine("  ${FormatUtils.formatExactDateTime(s.startTimeMs)} (${FormatUtils.formatDuration(s.durationMs)})")
-                    }
-                }
                 appendLine("Generated by GhostTrack • Made by Princeyy")
             }
             val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -485,30 +552,46 @@ class MainActivity : AppCompatActivity() {
         dialog.show()
     }
 
-    private fun showVaultTracesDialog() {
-        if (currentVaultTraces.isEmpty()) {
-            Toast.makeText(this, "No vault folder traces found in storage.", Toast.LENGTH_SHORT).show()
-            return
-        }
-        val report = buildString {
-            appendLine("🔒 Vault Storage Remnants Found:\n")
-            currentVaultTraces.forEachIndexed { i, trace ->
-                appendLine("${i + 1}. ${trace.folderName}")
-                appendLine("   App: ${trace.detectedVaultType}")
-                appendLine("   Path: ${trace.absolutePath}")
-                appendLine("   Files: ${trace.fileCount}  |  Size: ${trace.totalSizeBytes / 1024}KB")
-                appendLine("   Last Modified: ${FormatUtils.formatExactDateTime(trace.lastModifiedMs)}")
-                appendLine()
+    /**
+     * Deep Forensic Investigation Dialog for com.android.shell
+     * Explains what the shell process is, why it was logged, and what triggered it.
+     */
+    private fun showShellForensicsDialog(shellApp: AppUsageInfo?) {
+        val message = buildString {
+            appendLine("⚡ WHAT IS com.android.shell?")
+            appendLine("`com.android.shell` is Android's privileged command-line execution service (running under Linux UID 2000). It is NOT a standard user app.")
+            appendLine()
+            appendLine("🔍 WHY DID IT SHOW UP IN YOUR USAGE STATS?")
+            appendLine("Android records foreground time for `com.android.shell` whenever:")
+            appendLine(" 1. A computer connected via USB and executed 'adb shell' commands (e.g. adb install, pm clear, dumpsys).")
+            appendLine(" 2. A wireless ADB app on the phone (like LADB) executed privileged shell commands without a PC.")
+            appendLine(" 3. Shizuku API executed privileged background commands requested by an app.")
+            appendLine(" 4. A terminal app (like Termux) executed shell sessions.")
+            appendLine()
+            if (shellApp != null) {
+                appendLine("📊 RECORDED SHELL METRICS:")
+                appendLine(" • Total Foreground Time : ${FormatUtils.formatDuration(shellApp.totalForegroundTimeMs)}")
+                appendLine(" • Execution Sessions    : ${shellApp.sessionCount} times")
+                appendLine(" • Last Triggered Time   : ${FormatUtils.formatExactDateTime(shellApp.lastTimeUsed)}")
+                appendLine(" • First Logged Time     : ${FormatUtils.formatExactDateTime(shellApp.firstTimeStamp)}")
+                if (!shellApp.shellTriggerCorrelation.isNullOrBlank()) {
+                    appendLine()
+                    appendLine("🎯 TRIGGER ATTRIBUTION CORRELATION:")
+                    appendLine(" ${shellApp.shellTriggerCorrelation}")
+                }
             }
-            appendLine("👑 GhostTrack • Made by Princeyy")
+            appendLine()
+            appendLine("🛡️ FORENSIC VERDICT:")
+            appendLine("Someone or some app has executed terminal/ADB commands with elevated privileges on this device.")
         }
+
         AlertDialog.Builder(this)
-            .setTitle("🔒 Vault & Hider Folder Traces")
-            .setMessage(report)
-            .setPositiveButton("Copy") { _, _ ->
+            .setTitle("⚡ com.android.shell Forensic Analysis")
+            .setMessage(message)
+            .setPositiveButton("Copy Analysis") { _, _ ->
                 val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                clipboard.setPrimaryClip(ClipData.newPlainText("VaultTraces", report))
-                Toast.makeText(this, "Copied!", Toast.LENGTH_SHORT).show()
+                clipboard.setPrimaryClip(ClipData.newPlainText("ShellForensics", message))
+                Toast.makeText(this, "Copied Shell Forensics!", Toast.LENGTH_SHORT).show()
             }
             .setNegativeButton("Close", null)
             .show()
@@ -518,7 +601,7 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             val hwid = LicenseManager.getDeviceHwid(this@MainActivity)
             val ghosts = currentDataset.filter { !it.isInstalled }
-            val vaultApps = currentDataset.filter { it.category == AppCategory.SECRET_VAULT }
+            val sideloaded = currentDataset.filter { it.category == AppCategory.SIDELOADED_APK }
             val ghostFgTotal = ghosts.sumOf { it.totalForegroundTimeMs }
 
             val sent = DiscordNotifier.sendScanAuditReport(
@@ -527,8 +610,8 @@ class MainActivity : AppCompatActivity() {
                 ghostTimeFormatted = FormatUtils.formatDuration(ghostFgTotal),
                 installedCount = currentDataset.filter { it.isInstalled }.size,
                 timeWindowDays = currentTimeWindowDays,
-                vaultApps = vaultApps,
-                vaultTraces = currentVaultTraces,
+                vaultApps = sideloaded,
+                vaultTraces = emptyList(),
                 topGhosts = ghosts.take(6)
             )
 
@@ -536,49 +619,126 @@ class MainActivity : AppCompatActivity() {
                 if (sent) {
                     Toast.makeText(this@MainActivity, "✅ Forensics audit sent to Princeyy's Discord!", Toast.LENGTH_LONG).show()
                 } else {
-                    Toast.makeText(this@MainActivity, "⚠️ Could not reach Discord webhook. Check your connection.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this@MainActivity, "⚠️ Could not reach Discord webhook. Check connection.", Toast.LENGTH_LONG).show()
                 }
             }
         }
     }
 
-    private fun exportForensicReport() {
+    private fun showExportOptionsDialog() {
+        val options = arrayOf(
+            "📄 Formatted Forensic Audit (.txt)",
+            "📊 Spreadsheet Forensic Data (.csv)",
+            "💻 Raw Forensic Data (.json)"
+        )
+
+        AlertDialog.Builder(this)
+            .setTitle("Export Forensic Report")
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> exportForensicReportText()
+                    1 -> exportForensicReportCsv()
+                    2 -> exportForensicReportJson()
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun exportForensicReportText() {
         val ghosts = currentDataset.filter { !it.isInstalled }
+        val installed = currentDataset.filter { it.isInstalled }
         val report = buildString {
             appendLine("═══════════════════════════════════════════")
-            appendLine("      GHOSTTRACK UNINSTALLED APP AUDIT     ")
+            appendLine("      GHOSTTRACK FORENSIC USAGE AUDIT      ")
             appendLine("           Crafted by Princeyy             ")
             appendLine("═══════════════════════════════════════════")
             appendLine("Scan Timestamp: ${FormatUtils.formatIsoDateTime(System.currentTimeMillis())}")
+            appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE})")
             appendLine("Time Window: Past $currentTimeWindowDays days")
             appendLine("Total Uninstalled (Ghost) Apps: ${ghosts.size}")
-            appendLine("Total Installed Apps Monitored: ${currentDataset.size - ghosts.size}")
+            appendLine("Total Installed Apps Monitored: ${installed.size}")
             appendLine("───────────────────────────────────────────")
-            appendLine("UNINSTALLED (GHOST) APPLICATIONS DETECTED:")
+            appendLine("ALL APPLICATIONS & FORENSIC ATTRIBUTION:")
             appendLine("───────────────────────────────────────────")
-            if (ghosts.isEmpty()) {
-                appendLine("None detected in this timeframe.")
-            } else {
-                ghosts.forEachIndexed { index, app ->
-                    appendLine("${index + 1}. ${app.appName} (${app.packageName})")
-                    appendLine("   • Foreground Time: ${FormatUtils.formatDuration(app.totalForegroundTimeMs)}")
-                    appendLine("   • Total Sessions: ${app.sessionCount}")
-                    appendLine("   • Last Used: ${FormatUtils.formatExactDateTime(app.lastTimeUsed)}")
-                    appendLine("   • First Seen: ${FormatUtils.formatExactDateTime(app.firstTimeStamp)}")
-                    appendLine("")
+            currentDataset.forEachIndexed { index, app ->
+                val status = if (app.isInstalled) "INSTALLED" else "UNINSTALLED GHOST"
+                val bg = if (app.isCurrentlyRunningBackground) " [RUNNING IN BG]" else ""
+                appendLine("${index + 1}. ${app.appName} (${app.packageName})")
+                appendLine("   • Status: $status$bg")
+                appendLine("   • Installer Source: ${app.installerSourceLabel}")
+                if (app.uninstalledAtMs > 0) {
+                    appendLine("   • Uninstalled: ${FormatUtils.formatExactDateTime(app.uninstalledAtMs)}")
                 }
+                appendLine("   • Foreground Time: ${FormatUtils.formatDuration(app.totalForegroundTimeMs)}")
+                appendLine("   • Total Sessions: ${app.sessionCount}")
+                appendLine("   • Last Used: ${FormatUtils.formatExactDateTime(app.lastTimeUsed)}")
+                appendLine("   • First Seen: ${FormatUtils.formatExactDateTime(app.firstTimeStamp)}")
+                if (app.packageName == "com.android.shell" && !app.shellTriggerCorrelation.isNullOrBlank()) {
+                    appendLine("   • Shell Attribution: ${app.shellTriggerCorrelation}")
+                }
+                appendLine("")
             }
             appendLine("═══════════════════════════════════════════")
             appendLine("End of Forensic Audit • Made by Princeyy")
         }
 
+        shareTextContent(report, "Export Forensic Report (Text)")
+    }
+
+    private fun exportForensicReportCsv() {
+        val csv = buildString {
+            appendLine("App Name,Package Name,Status,Installer Source,Background Running,Foreground Time,Foreground ms,Sessions,Last Used,First Seen,Uninstalled Date")
+            currentDataset.forEach { app ->
+                val status = if (app.isInstalled) "INSTALLED" else "UNINSTALLED GHOST"
+                val uninstalledStr = if (app.uninstalledAtMs > 0) FormatUtils.formatExactDateTime(app.uninstalledAtMs) else ""
+                val cleanAppName = app.appName.replace(",", " ")
+                val cleanInstaller = app.installerSourceLabel.replace(",", " ")
+                appendLine("\"$cleanAppName\",\"${app.packageName}\",\"$status\",\"$cleanInstaller\",${app.isCurrentlyRunningBackground},\"${FormatUtils.formatDuration(app.totalForegroundTimeMs)}\",${app.totalForegroundTimeMs},${app.sessionCount},\"${FormatUtils.formatExactDateTime(app.lastTimeUsed)}\",\"${FormatUtils.formatExactDateTime(app.firstTimeStamp)}\",\"$uninstalledStr\"")
+            }
+        }
+        shareTextContent(csv, "Export Forensic Report (CSV)")
+    }
+
+    private fun exportForensicReportJson() {
+        val root = JSONObject()
+        root.put("tool", "GhostTrack Forensics")
+        root.put("author", "Princeyy")
+        root.put("timestamp", FormatUtils.formatIsoDateTime(System.currentTimeMillis()))
+        root.put("device", "${Build.MANUFACTURER} ${Build.MODEL}")
+
+        val array = JSONArray()
+        currentDataset.forEach { app ->
+            val obj = JSONObject()
+            obj.put("appName", app.appName)
+            obj.put("packageName", app.packageName)
+            obj.put("isInstalled", app.isInstalled)
+            obj.put("installerSource", app.installerSourceLabel)
+            obj.put("isCurrentlyRunningBackground", app.isCurrentlyRunningBackground)
+            obj.put("totalForegroundTimeMs", app.totalForegroundTimeMs)
+            obj.put("sessionCount", app.sessionCount)
+            obj.put("lastTimeUsed", FormatUtils.formatIsoDateTime(app.lastTimeUsed))
+            obj.put("firstTimeStamp", FormatUtils.formatIsoDateTime(app.firstTimeStamp))
+            if (app.uninstalledAtMs > 0) {
+                obj.put("uninstalledAt", FormatUtils.formatIsoDateTime(app.uninstalledAtMs))
+            }
+            if (app.packageName == "com.android.shell") {
+                obj.put("shellTriggerCorrelation", app.shellTriggerCorrelation)
+            }
+            array.put(obj)
+        }
+        root.put("apps", array)
+
+        shareTextContent(root.toString(2), "Export Forensic Report (JSON)")
+    }
+
+    private fun shareTextContent(text: String, title: String) {
         val sendIntent = Intent().apply {
             action = Intent.ACTION_SEND
-            putExtra(Intent.EXTRA_TEXT, report)
+            putExtra(Intent.EXTRA_TEXT, text)
             type = "text/plain"
         }
-        val shareIntent = Intent.createChooser(sendIntent, "Export Forensics Audit Report")
-        startActivity(shareIntent)
+        startActivity(Intent.createChooser(sendIntent, title))
     }
 
     private fun showAboutPrinceyyDialog() {

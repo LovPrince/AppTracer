@@ -10,9 +10,9 @@ set /p REPO_NAME="Enter your GitHub repository name (press Enter for 'GhostTrack
 if "%REPO_NAME%"=="" set REPO_NAME=GhostTrack
 
 echo.
-echo Adding and committing latest fixes...
+echo Adding and committing latest fixes and features...
 git add .
-git commit -m "Fix: Add Gradle wrapper JAR + official gradlew, new app icon, and GitHub Actions CI workflow" 2>nul
+git commit -m "feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite" 2>nul
 git branch -M main
 
 echo.

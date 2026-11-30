@@ -80,6 +80,16 @@
                 android:contentDescription="Sync Audit to Discord" />
 
             <ImageButton
+                android:id="@+id/btnSortOptions"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginStart="4dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:src="@android:drawable/ic_menu_sort_by_size"
+                app:tint="@color/text_primary"
+                android:contentDescription="Sort Forensics" />
+
+            <ImageButton
                 android:id="@+id/btnExportReport"
                 android:layout_width="40dp"
                 android:layout_height="40dp"
@@ -313,9 +323,9 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- Deep Vault, Hider & Storage Remnants Card -->
+        <!-- Android System Shell & ADB Trigger Attribution Card -->
         <LinearLayout
-            android:id="@+id/cardVaultDetection"
+            android:id="@+id/cardShellDetection"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginStart="12dp"
@@ -335,7 +345,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="🔒"
+                android:text="⚡"
                 android:textSize="20sp" />
 
             <LinearLayout
@@ -346,19 +356,19 @@
                 android:orientation="vertical">
 
                 <TextView
-                    android:id="@+id/tvVaultWarningTitle"
+                    android:id="@+id/tvShellWarningTitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Secret Vaults / Remnants Detected!"
+                    android:text="com.android.shell Activity Detected!"
                     android:textColor="#FCA5A5"
                     android:textSize="12sp"
                     android:textStyle="bold" />
 
                 <TextView
-                    android:id="@+id/tvVaultWarningSubtitle"
+                    android:id="@+id/tvShellWarningSubtitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="HideX / AmorK / Calculator vault remnants found in storage"
+                    android:text="Privileged ADB or wireless shell executed on this device"
                     android:textColor="#FECACA"
                     android:textSize="11sp" />
             </LinearLayout>
@@ -366,7 +376,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="VIEW"
+                android:text="EXPLAIN →"
                 android:textColor="#EF4444"
                 android:textSize="11sp"
                 android:textStyle="bold" />

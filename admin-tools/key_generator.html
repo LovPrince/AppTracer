@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Princeyy's Key Generator - GhostTrack Admin</title>
+  <title>Princeyy's Key Portal - GhostTrack Admin</title>
   <style>
     :root {
       --bg: #0b0f19;
@@ -15,6 +15,8 @@
       --gold: #f59e0b;
       --text: #f3f4f6;
       --text-muted: #9ca3af;
+      --green: #10b981;
+      --red: #ef4444;
     }
 
     * {
@@ -40,7 +42,7 @@
       border: 1px solid var(--card-border);
       border-radius: 20px;
       width: 100%;
-      max-width: 580px;
+      max-width: 620px;
       padding: 32px 28px;
       box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
       position: relative;
@@ -48,7 +50,7 @@
 
     .header {
       text-align: center;
-      margin-bottom: 28px;
+      margin-bottom: 24px;
     }
 
     .header-badge {
@@ -60,7 +62,7 @@
       font-size: 11px;
       font-weight: 700;
       color: #e9d5ff;
-      margin-bottom: 10px;
+      margin-bottom: 8px;
     }
 
     .header h1 {
@@ -77,16 +79,46 @@
       margin-top: 4px;
     }
 
+    .tab-bar {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 24px;
+      border-bottom: 1px solid var(--card-border);
+      padding-bottom: 12px;
+    }
+
+    .tab-btn {
+      flex: 1;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid transparent;
+      color: var(--text-muted);
+      padding: 10px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 700;
+      transition: all 0.2s;
+    }
+
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+      box-shadow: 0 0 14px rgba(99, 102, 241, 0.4);
+    }
+
+    .tab-view { display: none; }
+    .tab-view.active { display: block; }
+
     .form-group {
-      margin-bottom: 20px;
+      margin-bottom: 18px;
     }
 
     label {
       display: block;
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 700;
       color: #cbd5e1;
-      margin-bottom: 8px;
+      margin-bottom: 6px;
       text-transform: uppercase;
       letter-spacing: 0.5px;
     }
@@ -119,7 +151,7 @@
       cursor: pointer;
       box-shadow: 0 4px 16px rgba(168, 85, 247, 0.35);
       transition: transform 0.15s;
-      margin-top: 8px;
+      margin-top: 6px;
     }
 
     .btn-generate:hover {
@@ -128,7 +160,7 @@
 
     /* Output Card */
     .result-box {
-      margin-top: 24px;
+      margin-top: 22px;
       background: rgba(0, 0, 0, 0.3);
       border: 1px solid #312e81;
       border-radius: 14px;
@@ -164,63 +196,112 @@
     .btn-copy:hover {
       background: #334155;
     }
+
+    .info-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 12px;
+      background: rgba(0, 0, 0, 0.3);
+      border-radius: 8px;
+      margin-bottom: 6px;
+      font-size: 13px;
+    }
   </style>
 </head>
 <body>
 
   <div class="container">
     <div class="header">
-      <div class="header-badge">👑 ADMIN PORTAL</div>
-      <h1>GhostTrack Key Generator</h1>
-      <p>Approve time &amp; use limits for users on Discord</p>
+      <div class="header-badge">👑 PRINCEYY ADMIN PORTAL</div>
+      <h1>GhostTrack Cryptographic License Suite</h1>
+      <p>Issue, inspect, and verify time &amp; usage hardware keys</p>
     </div>
 
-    <!-- HWID Input -->
-    <div class="form-group">
-      <label>User Device HWID (Copied from their phone)</label>
-      <input type="text" id="hwidInput" placeholder="PRINCEYY-XXXX-XXXX-XXXX" autocomplete="off">
+    <div class="tab-bar">
+      <button class="tab-btn active" onclick="switchTab('gen', this)">Issue Key</button>
+      <button class="tab-btn" onclick="switchTab('verify', this)">Verify Key</button>
     </div>
 
-    <!-- Time Limit -->
-    <div class="form-group">
-      <label>Access Time Duration (Auto-locks after)</label>
-      <select id="timeSelect">
-        <option value="1">1 Hour (Trial)</option>
-        <option value="24">24 Hours (1 Day)</option>
-        <option value="72">3 Days</option>
-        <option value="168" selected>7 Days (1 Week)</option>
-        <option value="720">30 Days (1 Month)</option>
-        <option value="-1">Lifetime (No time expiration)</option>
-      </select>
+    <!-- TAB 1: GENERATE -->
+    <div id="tabGen" class="tab-view active">
+      <div class="form-group">
+        <label>User Device HWID (Copied from phone)</label>
+        <input type="text" id="hwidInput" placeholder="PRINCEYY-XXXX-XXXX-XXXX" value="PRINCEYY-8A12-99B4-E012">
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+        <div class="form-group">
+          <label>Access Duration</label>
+          <select id="timeSelect">
+            <option value="1">1 Hour (Trial)</option>
+            <option value="24">24 Hours (1 Day)</option>
+            <option value="168" selected>7 Days (1 Week)</option>
+            <option value="720">30 Days (1 Month)</option>
+            <option value="-1">Lifetime</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Scan / Use Quota</label>
+          <select id="useSelect">
+            <option value="5">5 Scans</option>
+            <option value="10">10 Scans</option>
+            <option value="25">25 Scans</option>
+            <option value="50">50 Scans</option>
+            <option value="-1" selected>Unlimited Scans</option>
+          </select>
+        </div>
+      </div>
+
+      <button class="btn-generate" onclick="generateKey()">👑 Generate License Key</button>
+
+      <div class="result-box" id="resultBox">
+        <div style="font-size: 12px; font-weight: 700; color: #a855f7;">✨ GENERATED LICENSE KEY:</div>
+        <div class="key-display" id="keyDisplay">GHOST-...</div>
+        <button class="btn-copy" onclick="copyDiscordMessage()">📋 Copy Discord Approval Message</button>
+      </div>
     </div>
 
-    <!-- Scan Limit -->
-    <div class="form-group">
-      <label>Usage / Scan Limit (Auto-locks after)</label>
-      <select id="useSelect">
-        <option value="5">5 Scans</option>
-        <option value="10">10 Scans</option>
-        <option value="25">25 Scans</option>
-        <option value="50">50 Scans</option>
-        <option value="100">100 Scans</option>
-        <option value="-1" selected>Unlimited Scans</option>
-      </select>
+    <!-- TAB 2: VERIFY -->
+    <div id="tabVerify" class="tab-view">
+      <div class="form-group">
+        <label>Paste License Key (Starts with GHOST-)</label>
+        <input type="text" id="verifyInput" placeholder="GHOST-...">
+      </div>
+
+      <button class="btn-generate" style="background:#0284c7;" onclick="verifyKey()">🔍 Decode &amp; Verify Signature</button>
+
+      <div class="result-box" id="verifyResultBox">
+        <div id="verifyStatusBadge" style="font-size: 13px; font-weight: 800; margin-bottom: 12px;"></div>
+        <div class="info-row">
+          <span style="color:var(--text-muted);">Bound HWID:</span>
+          <span id="vHwid" style="font-weight:700;"></span>
+        </div>
+        <div class="info-row">
+          <span style="color:var(--text-muted);">Expiry Date:</span>
+          <span id="vExpiry" style="font-weight:700;"></span>
+        </div>
+        <div class="info-row">
+          <span style="color:var(--text-muted);">Scan Quota:</span>
+          <span id="vScans" style="font-weight:700;"></span>
+        </div>
+      </div>
     </div>
 
-    <button class="btn-generate" onclick="generateKey()">👑 Generate License Key</button>
-
-    <!-- Key Output Display -->
-    <div class="result-box" id="resultBox">
-      <div style="font-size: 12px; font-weight: 700; color: #a855f7;">✨ GENERATED LICENSE KEY:</div>
-      <div class="key-display" id="keyDisplay">GHOST-...</div>
-      <button class="btn-copy" onclick="copyDiscordMessage()">📋 Copy Message for Discord</button>
-    </div>
   </div>
 
   <script>
     const MASTER_SECRET = "PRINCEYY_GHOSTTRACK_SECRET_KEY_9928174625";
 
-    // Simple fast HMAC-SHA256 in browser
+    function switchTab(name, btn) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+
+      document.querySelectorAll('.tab-view').forEach(v => v.classList.remove('active'));
+      if (name === 'gen') document.getElementById('tabGen').classList.add('active');
+      if (name === 'verify') document.getElementById('tabVerify').classList.add('active');
+    }
+
     async function calculateHmac(message) {
       const enc = new TextEncoder();
       const keyData = enc.encode(MASTER_SECRET);
@@ -229,8 +310,7 @@
       );
       const signature = await crypto.subtle.sign("HMAC", key, enc.encode(message));
       const hashArray = Array.from(new Uint8Array(signature));
-      const hex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
-      return hex.substring(0, 16);
+      return hashArray.map(b => b.toString(16).padStart(2, '0')).join('').substring(0, 16);
     }
 
     async function generateKey() {
@@ -249,7 +329,6 @@
       const sig = await calculateHmac(rawPayload);
       const full = `${rawPayload}|${sig}`;
 
-      // Base64 URL safe
       const b64 = btoa(full).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
       const key = `GHOST-${b64}`;
 
@@ -268,11 +347,53 @@
 • Scan Limit: ${useText}
 • License Key: \`${key}\`
 
-Paste this key into GhostTrack to unlock the app! Once your limit expires, the app will auto-lock.`;
+Paste this key into GhostTrack to unlock the app!`;
 
       navigator.clipboard.writeText(message).then(() => {
         alert("Copied full Discord approval message to clipboard!");
       });
+    }
+
+    async function verifyKey() {
+      const raw = document.getElementById('verifyInput').value.trim();
+      if (!raw.startsWith('GHOST-')) {
+        alert("Key must start with GHOST-");
+        return;
+      }
+
+      const b64 = raw.substring(6).replace(/-/g, '+').replace(/_/g, '/');
+      try {
+        const decoded = atob(b64);
+        const parts = decoded.split('|');
+        if (parts.length !== 4) throw new Error("Invalid structure");
+
+        const [hwid, expiryStr, maxUsesStr, sig] = parts;
+        const expectedSig = await calculateHmac(`${hwid}|${expiryStr}|${maxUsesStr}`);
+
+        const isValid = (sig === expectedSig);
+        const expiryMs = parseInt(expiryStr, 10);
+        const isExpired = (expiryMs !== -1 && Date.now() >= expiryMs);
+
+        const badge = document.getElementById('verifyStatusBadge');
+        if (!isValid) {
+          badge.innerText = "❌ INVALID CRYPTOGRAPHIC SIGNATURE";
+          badge.style.color = "var(--red)";
+        } else if (isExpired) {
+          badge.innerText = "⚠️ VALID SIGNATURE BUT TIME IS EXPIRED";
+          badge.style.color = "var(--gold)";
+        } else {
+          badge.innerText = "✅ VALID & ACTIVE LICENSE KEY";
+          badge.style.color = "var(--green)";
+        }
+
+        document.getElementById('vHwid').innerText = hwid;
+        document.getElementById('vExpiry').innerText = expiryMs === -1 ? "Lifetime" : new Date(expiryMs).toLocaleString();
+        document.getElementById('vScans').innerText = maxUsesStr === "-1" ? "Unlimited" : `${maxUsesStr} Scans`;
+
+        document.getElementById('verifyResultBox').style.display = 'block';
+      } catch (e) {
+        alert("Failed to decode key: " + e.message);
+      }
     }
   </script>
 </body>

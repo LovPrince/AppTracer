@@ -16,7 +16,8 @@ import com.princeyy.ghosttracker.model.AppUsageInfo
 import com.princeyy.ghosttracker.util.FormatUtils
 
 /**
- * RecyclerView Adapter displaying detected Uninstalled & Installed apps.
+ * RecyclerView Adapter displaying detected Uninstalled & Installed apps,
+ * Installer Sources (Play Store vs Sideloaded), and Background processes.
  *
  * Designed and engineered by Princeyy.
  */
@@ -27,38 +28,71 @@ class AppAdapter(
 
     private val allItems = mutableListOf<AppUsageInfo>()
     private val displayedItems = mutableListOf<AppUsageInfo>()
+    private var currentSort = SortOption.DEFAULT
+    private var lastQuery = ""
+    private var lastFilterMode = FilterMode.UNINSTALLED_ONLY
 
     fun setData(items: List<AppUsageInfo>) {
         allItems.clear()
         allItems.addAll(items)
-        displayedItems.clear()
-        displayedItems.addAll(items)
-        notifyDataSetChanged()
+        applyCurrentFilterAndSort()
     }
 
     fun filter(query: String, filterMode: FilterMode) {
+        lastQuery = query
+        lastFilterMode = filterMode
+        applyCurrentFilterAndSort()
+    }
+
+    fun setSortOption(sortOption: SortOption) {
+        currentSort = sortOption
+        applyCurrentFilterAndSort()
+    }
+
+    private fun applyCurrentFilterAndSort() {
         displayedItems.clear()
-        val lowerQuery = query.trim().lowercase()
+        val lowerQuery = lastQuery.trim().lowercase()
 
         val filtered = allItems.filter { item ->
             val matchesQuery = if (lowerQuery.isEmpty()) {
                 true
             } else {
                 item.appName.lowercase().contains(lowerQuery) ||
-                        item.packageName.lowercase().contains(lowerQuery)
+                item.packageName.lowercase().contains(lowerQuery) ||
+                item.installerSourceLabel.lowercase().contains(lowerQuery) ||
+                item.category.title.lowercase().contains(lowerQuery) ||
+                (lowerQuery == "ghost" && !item.isInstalled) ||
+                (lowerQuery == "sideload" && item.category == AppCategory.SIDELOADED_APK) ||
+                (lowerQuery == "shell" && item.packageName == "com.android.shell") ||
+                (lowerQuery == "background" && item.isCurrentlyRunningBackground) ||
+                (lowerQuery == "root" && item.category == AppCategory.TAMPER_TOOL)
             }
 
-            val matchesFilter = when (filterMode) {
+            val matchesFilter = when (lastFilterMode) {
                 FilterMode.UNINSTALLED_ONLY -> !item.isInstalled
+                FilterMode.SIDELOADED_ONLY -> item.category == AppCategory.SIDELOADED_APK
+                FilterMode.BACKGROUND_ACTIVE -> item.isCurrentlyRunningBackground
                 FilterMode.INSTALLED_ONLY -> item.isInstalled
-                FilterMode.VAULTS_AND_DATING -> item.category == AppCategory.SECRET_VAULT || item.category == AppCategory.DATING || item.category == AppCategory.SECRET_MESSAGING
                 FilterMode.ALL -> true
             }
 
             matchesQuery && matchesFilter
         }
 
-        displayedItems.addAll(filtered)
+        val sorted = when (currentSort) {
+            SortOption.DEFAULT -> filtered.sortedWith(
+                compareByDescending<AppUsageInfo> { !it.isInstalled }
+                    .thenByDescending { it.category == AppCategory.SYSTEM_SHELL }
+                    .thenByDescending { it.category == AppCategory.SIDELOADED_APK }
+                    .thenByDescending { it.lastTimeUsed }
+            )
+            SortOption.SCREEN_TIME_DESC -> filtered.sortedByDescending { it.totalForegroundTimeMs }
+            SortOption.LAST_USED_DESC -> filtered.sortedByDescending { it.lastTimeUsed }
+            SortOption.LAUNCHES_DESC -> filtered.sortedByDescending { it.sessionCount }
+            SortOption.NAME_ASC -> filtered.sortedBy { it.appName.lowercase() }
+        }
+
+        displayedItems.addAll(sorted)
         notifyDataSetChanged()
     }
 
@@ -85,16 +119,24 @@ class AppAdapter(
         private val tvSessions: TextView = itemView.findViewById(R.id.tvSessions)
         private val tvLastUsed: TextView = itemView.findViewById(R.id.tvLastUsed)
         private val tvFirstUsed: TextView = itemView.findViewById(R.id.tvFirstUsed)
+        private val tvInstallerSource: TextView = itemView.findViewById(R.id.tvInstallerSource)
+        private val tvBackgroundBadge: TextView = itemView.findViewById(R.id.tvBackgroundBadge)
 
         fun bind(item: AppUsageInfo) {
             tvAppName.text = item.appName
             tvPackageName.text = item.packageName
             tvFgTime.text = FormatUtils.formatDuration(item.totalForegroundTimeMs)
             tvSessions.text = "${item.sessionCount} launches"
-            tvLastUsed.text = FormatUtils.formatRelativeTime(item.lastTimeUsed)
+
+            if (!item.isInstalled && item.uninstalledAtMs > 0) {
+                tvLastUsed.text = "🗑️ " + FormatUtils.formatRelativeTime(item.uninstalledAtMs)
+            } else {
+                tvLastUsed.text = FormatUtils.formatRelativeTime(item.lastTimeUsed)
+            }
+
             tvFirstUsed.text = FormatUtils.formatExactDateTime(item.firstTimeStamp)
 
-            // Category badge (HideX, AmorK, Dating, Chat)
+            // Category badge
             if (item.category != AppCategory.GENERAL) {
                 tvCategoryBadge.text = item.category.badge
                 tvCategoryBadge.setTextColor(Color.parseColor(item.category.colorHex))
@@ -103,8 +145,22 @@ class AppAdapter(
                 tvCategoryBadge.visibility = View.GONE
             }
 
+            // Installer origin
+            tvInstallerSource.text = item.installerSourceLabel
+            if (item.category == AppCategory.SIDELOADED_APK || item.installerSourceLabel.startsWith("⚠️")) {
+                tvInstallerSource.setTextColor(Color.parseColor("#F59E0B")) // Warning amber
+            } else {
+                tvInstallerSource.setTextColor(Color.parseColor("#10B981")) // Verified green
+            }
+
+            // Background process badge
+            if (item.isCurrentlyRunningBackground) {
+                tvBackgroundBadge.visibility = View.VISIBLE
+            } else {
+                tvBackgroundBadge.visibility = View.GONE
+            }
+
             if (item.isInstalled) {
-                // Currently Installed App
                 tvStatusBadge.text = "🟢 INSTALLED"
                 tvStatusBadge.setBackgroundResource(R.drawable.bg_badge_installed)
                 tvStatusBadge.setTextColor(ContextCompat.getColor(context, R.color.active_green))
@@ -118,7 +174,7 @@ class AppAdapter(
                     setupInitialAvatar(item.appName)
                 }
             } else {
-                // UNINSTALLED GHOST APP!
+                // UNINSTALLED GHOST APP
                 tvStatusBadge.text = "👻 UNINSTALLED"
                 tvStatusBadge.setBackgroundResource(R.drawable.bg_badge_uninstalled)
                 tvStatusBadge.setTextColor(ContextCompat.getColor(context, R.color.ghost_red_light))
@@ -147,8 +203,17 @@ class AppAdapter(
 
     enum class FilterMode {
         UNINSTALLED_ONLY,
+        SIDELOADED_ONLY,
+        BACKGROUND_ACTIVE,
         INSTALLED_ONLY,
-        VAULTS_AND_DATING,
         ALL
+    }
+
+    enum class SortOption {
+        DEFAULT,
+        SCREEN_TIME_DESC,
+        LAST_USED_DESC,
+        LAUNCHES_DESC,
+        NAME_ASC
     }
 }

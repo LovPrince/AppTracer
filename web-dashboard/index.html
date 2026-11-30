@@ -3,27 +3,30 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>GhostTrack Forensics - Uninstalled App Detector | Made by Princeyy</title>
+  <title>GhostTrack Forensics - Advanced Uninstalled App &amp; Shell Forensics | Made by Princeyy</title>
   <link rel="icon" type="image/png" href="icon.png">
   <style>
     :root {
-      --bg-main: #0b0f19;
-      --bg-card: #131b2e;
-      --bg-card-stroke: #1f293d;
-      --bg-ghost-card: #1e1423;
-      --stroke-ghost: #4a1d35;
+      --bg-main: #070a13;
+      --bg-card: #0f172a;
+      --bg-card-stroke: #1e293b;
+      --bg-ghost-card: #1c1122;
+      --stroke-ghost: #4c1d35;
       --primary: #6366f1;
       --primary-hover: #4f46e5;
       --secondary: #06b6d4;
+      --accent-purple: #a855f7;
       --ghost-red: #ef4444;
       --ghost-red-bg: rgba(239, 68, 68, 0.15);
       --ghost-red-light: #fca5a5;
       --green-active: #10b981;
       --green-bg: rgba(16, 185, 129, 0.15);
-      --text-main: #f3f4f6;
-      --text-muted: #9ca3af;
-      --princeyy-purple: #a855f7;
-      --princeyy-gold: #f59e0b;
+      --amber: #f59e0b;
+      --amber-bg: rgba(245, 158, 11, 0.15);
+      --text-main: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --glow-purple: rgba(168, 85, 247, 0.35);
     }
 
     * {
@@ -41,12 +44,11 @@
       flex-direction: column;
     }
 
-    /* Top Bar */
     header {
-      background: rgba(11, 15, 25, 0.85);
-      backdrop-filter: blur(12px);
+      background: rgba(7, 10, 19, 0.88);
+      backdrop-filter: blur(14px);
       border-bottom: 1px solid var(--bg-card-stroke);
-      padding: 16px 24px;
+      padding: 14px 24px;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -61,37 +63,34 @@
       gap: 12px;
     }
 
-    .logo-icon {
-      font-size: 28px;
-      background: linear-gradient(135deg, #4f46e5, #a855f7);
+    .logo-img {
       width: 44px;
       height: 44px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
       border-radius: 12px;
-      box-shadow: 0 0 15px rgba(168, 85, 247, 0.4);
+      box-shadow: 0 0 16px var(--glow-purple);
+      object-fit: cover;
+      background: #1e1b4b;
     }
 
     .logo-text h1 {
       font-size: 20px;
       font-weight: 800;
       letter-spacing: -0.5px;
-      background: linear-gradient(90deg, #ffffff, #93c5fd);
+      background: linear-gradient(90deg, #ffffff 30%, #a855f7 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
     }
 
     .logo-text p {
       font-size: 11px;
-      color: var(--text-muted);
+      color: var(--text-secondary);
       text-transform: uppercase;
       letter-spacing: 1px;
     }
 
     .developer-pill {
-      background: linear-gradient(135deg, rgba(168, 85, 247, 0.15), rgba(79, 70, 229, 0.25));
-      border: 1px solid rgba(168, 85, 247, 0.5);
+      background: linear-gradient(135deg, rgba(168, 85, 247, 0.2), rgba(99, 102, 241, 0.25));
+      border: 1px solid rgba(168, 85, 247, 0.6);
       padding: 6px 14px;
       border-radius: 30px;
       font-size: 12px;
@@ -104,45 +103,93 @@
     }
 
     .container {
-      max-width: 1080px;
+      max-width: 1140px;
       margin: 0 auto;
       padding: 24px 16px;
       width: 100%;
       flex: 1;
     }
 
+    .view-navigation {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 20px;
+      border-bottom: 1px solid var(--bg-card-stroke);
+      padding-bottom: 12px;
+      overflow-x: auto;
+    }
+
+    .view-tab {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid transparent;
+      color: var(--text-secondary);
+      padding: 8px 16px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.2s;
+      white-space: nowrap;
+    }
+
+    .view-tab:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+    }
+
+    .view-tab.active {
+      background: var(--primary);
+      color: #fff;
+      box-shadow: 0 0 14px rgba(99, 102, 241, 0.4);
+    }
+
     /* Explanation Banner */
     .info-card {
-      background: linear-gradient(135deg, #131b2e, #1a2238);
+      background: linear-gradient(135deg, #0f172a, #162038);
       border: 1px solid var(--bg-card-stroke);
       border-radius: 16px;
-      padding: 20px;
-      margin-bottom: 24px;
+      padding: 18px 22px;
+      margin-bottom: 22px;
       display: flex;
       gap: 16px;
-      align-items: flex-start;
+      align-items: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .info-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 4px;
+      height: 100%;
+      background: linear-gradient(180deg, var(--primary), var(--secondary));
     }
 
     .info-icon {
-      font-size: 28px;
+      font-size: 30px;
       background: rgba(99, 102, 241, 0.15);
       border-radius: 12px;
       padding: 10px;
     }
 
     .info-content h2 {
-      font-size: 16px;
-      margin-bottom: 6px;
-      color: #ffffff;
+      font-size: 15px;
+      margin-bottom: 4px;
+      color: #fff;
     }
 
     .info-content p {
       font-size: 13px;
-      color: var(--text-muted);
+      color: var(--text-secondary);
       line-height: 1.5;
     }
 
-    /* Stats Overview */
+    /* Stats Overview Cards */
     .stats-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -154,20 +201,28 @@
       background: var(--bg-card);
       border: 1px solid var(--bg-card-stroke);
       border-radius: 16px;
-      padding: 18px;
+      padding: 18px 20px;
       position: relative;
       overflow: hidden;
+      transition: transform 0.2s;
     }
+
+    .stat-card:hover { transform: translateY(-2px); }
 
     .stat-card.ghost {
       background: var(--bg-ghost-card);
       border-color: var(--stroke-ghost);
     }
 
+    .stat-card.sideload {
+      background: #1c1917;
+      border-color: #442813;
+    }
+
     .stat-card .label {
       font-size: 12px;
       font-weight: 700;
-      color: var(--text-muted);
+      color: var(--text-secondary);
       text-transform: uppercase;
       letter-spacing: 0.5px;
       display: flex;
@@ -175,9 +230,8 @@
       gap: 6px;
     }
 
-    .stat-card.ghost .label {
-      color: var(--ghost-red-light);
-    }
+    .stat-card.ghost .label { color: var(--ghost-red-light); }
+    .stat-card.sideload .label { color: #fde68a; }
 
     .stat-card .value {
       font-size: 32px;
@@ -189,6 +243,91 @@
     .stat-card .sub {
       font-size: 12px;
       color: var(--text-muted);
+    }
+
+    /* Shell Attribution Alert Card */
+    .shell-alert-banner {
+      background: linear-gradient(135deg, rgba(239, 68, 68, 0.15), rgba(79, 70, 229, 0.2));
+      border: 1px solid rgba(239, 68, 68, 0.5);
+      border-radius: 14px;
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 22px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .shell-alert-banner:hover {
+      background: linear-gradient(135deg, rgba(239, 68, 68, 0.25), rgba(79, 70, 229, 0.3));
+    }
+
+    /* Category Analytics */
+    .category-analytics-card {
+      background: var(--bg-card);
+      border: 1px solid var(--bg-card-stroke);
+      border-radius: 16px;
+      padding: 18px 22px;
+      margin-bottom: 22px;
+    }
+
+    .analytics-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .analytics-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .category-bars {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .category-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 12px;
+    }
+
+    .cat-name {
+      width: 150px;
+      color: var(--text-main);
+      font-weight: 600;
+    }
+
+    .bar-wrapper {
+      flex: 1;
+      height: 10px;
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 6px;
+      transition: width 0.6s ease-in-out;
+    }
+
+    .cat-time {
+      width: 100px;
+      text-align: right;
+      color: var(--text-secondary);
+      font-weight: 500;
     }
 
     /* Controls Bar */
@@ -207,17 +346,18 @@
 
     .filter-tabs {
       display: flex;
-      gap: 8px;
+      flex-wrap: wrap;
+      gap: 6px;
     }
 
     .tab-btn {
       background: rgba(255, 255, 255, 0.05);
       border: 1px solid transparent;
-      color: var(--text-muted);
-      padding: 8px 16px;
-      border-radius: 10px;
+      color: var(--text-secondary);
+      padding: 7px 14px;
+      border-radius: 8px;
       cursor: pointer;
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 600;
       transition: all 0.2s;
     }
@@ -230,41 +370,60 @@
     .tab-btn.active {
       background: var(--primary);
       color: #ffffff;
-      box-shadow: 0 0 12px rgba(99, 102, 241, 0.4);
+      box-shadow: 0 0 10px rgba(99, 102, 241, 0.35);
+    }
+
+    .filter-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
     }
 
     .search-input {
       background: var(--bg-main);
       border: 1px solid var(--bg-card-stroke);
       color: #fff;
-      padding: 9px 16px;
-      border-radius: 10px;
+      padding: 8px 14px;
+      border-radius: 8px;
       font-size: 13px;
-      min-width: 260px;
+      min-width: 220px;
       outline: none;
     }
 
-    .search-input:focus {
-      border-color: var(--primary);
+    .search-input:focus { border-color: var(--primary); }
+
+    .sort-select {
+      background: var(--bg-main);
+      border: 1px solid var(--bg-card-stroke);
+      color: #fff;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      outline: none;
+      cursor: pointer;
     }
 
     .btn-action {
       background: var(--primary);
       border: none;
       color: #fff;
-      padding: 9px 16px;
-      border-radius: 10px;
-      font-size: 13px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 12px;
       font-weight: 600;
       cursor: pointer;
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       transition: 0.2s;
     }
 
-    .btn-action:hover {
-      background: var(--primary-hover);
+    .btn-action:hover { background: var(--primary-hover); }
+
+    .btn-export-group {
+      display: flex;
+      gap: 6px;
     }
 
     /* Apps List */
@@ -302,8 +461,8 @@
 
     .app-card-header {
       display: flex;
-      align-items: center;
       justify-content: space-between;
+      align-items: center;
     }
 
     .app-identity {
@@ -315,62 +474,78 @@
     .app-avatar {
       width: 44px;
       height: 44px;
-      border-radius: 12px;
       background: #1e293b;
+      border-radius: 12px;
       display: flex;
       align-items: center;
       justify-content: center;
+      font-weight: 800;
       font-size: 18px;
-      font-weight: 700;
-      color: #818cf8;
-      border: 1px solid rgba(255, 255, 255, 0.05);
+      color: #94a3b8;
     }
 
     .app-card.uninstalled .app-avatar {
-      color: var(--ghost-red);
-      background: #2a1420;
-      border-color: rgba(239, 68, 68, 0.2);
+      background: #2b1122;
+      color: var(--ghost-red-light);
     }
 
     .app-names h3 {
-      font-size: 16px;
+      font-size: 15px;
       font-weight: 700;
       color: #fff;
     }
 
     .app-names p {
-      font-size: 12px;
-      color: var(--text-muted);
+      font-size: 11px;
+      color: var(--text-secondary);
       font-family: monospace;
     }
 
+    .badge-stack {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
     .badge {
-      font-size: 11px;
+      font-size: 10px;
       font-weight: 700;
-      padding: 5px 12px;
+      padding: 4px 10px;
       border-radius: 20px;
-      letter-spacing: 0.3px;
+      letter-spacing: 0.5px;
     }
 
     .badge.uninstalled {
       background: var(--ghost-red-bg);
       color: var(--ghost-red-light);
-      border: 1px solid var(--ghost-red);
+      border: 1px solid rgba(239, 68, 68, 0.4);
     }
 
     .badge.installed {
       background: var(--green-bg);
       color: #6ee7b7;
-      border: 1px solid var(--green-active);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+    }
+
+    .badge.sideload {
+      background: var(--amber-bg);
+      color: #fde68a;
+      border: 1px solid rgba(245, 158, 11, 0.4);
+    }
+
+    .badge.bg-process {
+      background: rgba(6, 182, 212, 0.15);
+      color: #67e8f9;
+      border: 1px solid rgba(6, 182, 212, 0.4);
     }
 
     .metrics-row {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
       gap: 12px;
       background: rgba(0, 0, 0, 0.2);
-      border-radius: 10px;
       padding: 10px 14px;
+      border-radius: 10px;
     }
 
     .metric-item {
@@ -384,29 +559,26 @@
       font-weight: 700;
       color: var(--text-muted);
       text-transform: uppercase;
-      letter-spacing: 0.5px;
     }
 
     .metric-val {
       font-size: 13px;
       font-weight: 700;
-      color: #ffffff;
+      color: #fff;
     }
 
-    .metric-val.fg {
-      color: #38bdf8;
-    }
+    .metric-val.fg { color: #38bdf8; }
 
-    /* Modal */
+    /* Detail Modal */
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.7);
-      backdrop-filter: blur(6px);
+      background: rgba(0, 0, 0, 0.75);
+      backdrop-filter: blur(8px);
       display: none;
       align-items: center;
       justify-content: center;
-      z-index: 200;
+      z-index: 1000;
       padding: 16px;
     }
 
@@ -414,188 +586,411 @@
       background: var(--bg-card);
       border: 1px solid var(--bg-card-stroke);
       border-radius: 20px;
+      max-width: 580px;
       width: 100%;
-      max-width: 540px;
       padding: 24px;
-      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
-    }
-
-    .modal-box h2 {
-      font-size: 18px;
-      margin-bottom: 4px;
-    }
-
-    .modal-box .pkg-sub {
-      font-size: 12px;
-      color: var(--text-muted);
-      font-family: monospace;
-      margin-bottom: 20px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.7);
+      max-height: 90vh;
+      overflow-y: auto;
     }
 
     .modal-grid {
       display: flex;
       flex-direction: column;
-      gap: 12px;
-      margin-bottom: 24px;
+      gap: 8px;
+      margin: 18px 0;
     }
 
     .modal-row {
       display: flex;
       justify-content: space-between;
-      border-bottom: 1px solid var(--bg-card-stroke);
-      padding-bottom: 8px;
+      align-items: center;
+      padding: 8px 12px;
+      background: rgba(0, 0, 0, 0.2);
+      border-radius: 8px;
       font-size: 13px;
     }
 
-    .modal-row .label {
-      color: var(--text-muted);
-    }
-
-    .modal-row .val {
-      font-weight: 700;
-      color: #fff;
-    }
+    .modal-row .label { color: var(--text-secondary); }
+    .modal-row .val { font-weight: 700; color: #fff; }
 
     .modal-actions {
       display: flex;
       gap: 10px;
+      margin-top: 20px;
     }
 
-    .adb-section {
-      margin-top: 32px;
+    .subview { display: none; }
+    .subview.active { display: block; }
+
+    .admin-card {
       background: var(--bg-card);
       border: 1px solid var(--bg-card-stroke);
       border-radius: 16px;
-      padding: 20px;
+      padding: 24px;
+      max-width: 720px;
+      margin: 0 auto;
     }
 
-    .adb-section h3 {
-      font-size: 15px;
-      margin-bottom: 8px;
+    .form-group {
+      margin-bottom: 16px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: #cbd5e1;
+      margin-bottom: 6px;
+      text-transform: uppercase;
+    }
+
+    .form-input, .form-select {
+      width: 100%;
+      background: var(--bg-main);
+      border: 1px solid var(--bg-card-stroke);
+      color: #fff;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      outline: none;
+    }
+
+    .form-input:focus, .form-select:focus {
+      border-color: var(--primary);
+    }
+
+    .key-output {
+      background: #050811;
+      border: 1px dashed var(--accent-purple);
+      padding: 12px;
+      border-radius: 10px;
+      font-family: monospace;
+      font-size: 13px;
+      color: #38bdf8;
+      word-break: break-all;
+      margin: 12px 0;
     }
 
     .adb-textarea {
       width: 100%;
-      height: 120px;
+      height: 140px;
       background: var(--bg-main);
       border: 1px solid var(--bg-card-stroke);
+      color: #a5f3fc;
+      padding: 12px;
       border-radius: 10px;
-      padding: 10px;
-      color: #cbd5e1;
       font-family: monospace;
       font-size: 12px;
+      outline: none;
       resize: vertical;
-      margin: 10px 0;
+      margin: 10px 0 16px;
     }
 
     footer {
       border-top: 1px solid var(--bg-card-stroke);
-      padding: 16px;
+      padding: 18px 24px;
       text-align: center;
       font-size: 12px;
       color: var(--text-muted);
-      margin-top: auto;
+      margin-top: 40px;
     }
   </style>
 </head>
 <body>
 
-  <!-- Top Header -->
+  <!-- Header -->
   <header>
     <div class="logo-area">
-      <img src="icon.png" alt="GhostTrack Icon" style="width: 44px; height: 44px; border-radius: 12px; box-shadow: 0 0 15px rgba(99, 102, 241, 0.4); object-fit: cover;">
+      <img src="icon.png" alt="GhostTrack" class="logo-img">
       <div class="logo-text">
         <h1>GhostTrack Forensics</h1>
-        <p>Uninstalled App Detector</p>
+        <p>Uninstalled App &amp; Shell Intelligence Suite</p>
       </div>
     </div>
     <div class="developer-pill">
       <span>👑</span>
-      <span>Made by Princeyy</span>
+      <span>Engineered by Princeyy</span>
     </div>
   </header>
 
   <div class="container">
-    <!-- Explanatory Technical Banner -->
-    <div class="info-card">
-      <div class="info-icon">⚡</div>
-      <div class="info-content">
-        <h2>How GhostTrack Detects Apps Before It Was Installed</h2>
-        <p>
-          Android maintains a persistent, low-level service named <code>usagestats</code>. Even when an application is uninstalled from the phone, Android preserves historical screen time, launch events (<code>ACTIVITY_RESUMED</code>), and timestamps in the system database. GhostTrack queries this OS-level log and cross-checks every record against currently installed packages to unmask ghost apps.
-        </p>
-      </div>
-    </div>
 
-    <!-- Stats Dashboard -->
-    <div class="stats-grid">
-      <div class="stat-card ghost">
-        <div class="label">👻 Uninstalled (Ghost) Apps</div>
-        <div class="value" id="statGhostCount">0</div>
-        <div class="sub" id="statGhostTime">0m total foreground screen time</div>
-      </div>
-      <div class="stat-card">
-        <div class="label">📱 Currently Installed Apps</div>
-        <div class="value" id="statInstalledCount">0</div>
-        <div class="sub" id="statInstalledTime">0m total foreground screen time</div>
-      </div>
-      <div class="stat-card">
-        <div class="label">🔍 Total Audit Records</div>
-        <div class="value" id="statTotalCount">0</div>
-        <div class="sub">Across past 30 days</div>
-      </div>
-    </div>
-
-    <!-- Controls Bar -->
-    <div class="controls-bar">
-      <div class="filter-tabs">
-        <button class="tab-btn active" onclick="setFilter('uninstalled', this)">👻 Uninstalled Only</button>
-        <button class="tab-btn" onclick="setFilter('installed', this)">📱 Installed</button>
-        <button class="tab-btn" onclick="setFilter('all', this)">All Apps</button>
-      </div>
-
-      <input type="text" id="searchInput" class="search-input" placeholder="Search app or package ID…" oninput="renderApps()">
-
-      <button class="btn-action" onclick="exportReport()">
-        <span>📤 Export Audit Report</span>
+    <!-- View Switcher Tabs -->
+    <div class="view-navigation">
+      <button class="view-tab active" onclick="switchView('dashboard', this)">
+        <span>👻</span> Forensic Apps &amp; Sources
+      </button>
+      <button class="view-tab" onclick="switchView('tamper', this)">
+        <span>🛡️</span> Bootloader, Root &amp; OEM Security
+      </button>
+      <button class="view-tab" onclick="switchView('keygen', this)">
+        <span>🔑</span> License Key Portal &amp; Verifier
+      </button>
+      <button class="view-tab" onclick="switchView('adb', this)">
+        <span>🔌</span> Live Phone ADB Importer
       </button>
     </div>
 
-    <!-- Apps List -->
-    <div class="apps-list" id="appsContainer"></div>
+    <!-- VIEW 1: FORENSIC APPS & SOURCES -->
+    <div id="viewDashboard" class="subview active">
 
-    <!-- Live ADB Log Importer Tool for real phones -->
-    <div class="adb-section">
-      <h3>🔌 Live Phone Audit via ADB (Optional)</h3>
-      <p style="font-size: 12px; color: var(--text-muted);">
-        If your Android phone is connected to your computer via USB debugging, run <code>adb shell dumpsys usagestats</code> in your terminal and paste the output below to instantly analyze your real device:
-      </p>
-      <textarea id="adbInput" class="adb-textarea" placeholder="Paste 'adb shell dumpsys usagestats' output here…"></textarea>
-      <button class="btn-action" onclick="parseAdbLogs()">Parse Live Phone Logs</button>
+      <!-- Technical Banner -->
+      <div class="info-card">
+        <div class="info-icon">⚡</div>
+        <div class="info-content">
+          <h2>Application Provenance &amp; Ghost Detection</h2>
+          <p>
+            GhostTrack inspects Android's <code>UsageStatsManager</code> to detect apps removed prior to inspection, analyzes their <strong>Installer Origin</strong> (Google Play Store vs sideloaded Chrome / WhatsApp APKs), and detects active <strong>Background Running Processes</strong>.
+          </p>
+        </div>
+      </div>
+
+      <!-- Quick Metrics Grid -->
+      <div class="stats-grid">
+        <div class="stat-card ghost">
+          <div class="label">👻 Uninstalled Ghost Apps</div>
+          <div class="value" id="statGhostCount">0</div>
+          <div class="sub" id="statGhostTime">0m screen time</div>
+        </div>
+        <div class="stat-card sideload">
+          <div class="label">📦 Sideloaded / Non-Play</div>
+          <div class="value" id="statSideloadCount">0</div>
+          <div class="sub" id="statSideloadTime">0m screen time</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">🔄 Background Active Apps</div>
+          <div class="value" id="statBgCount">0</div>
+          <div class="sub">Currently running processes</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">📱 Active Installed Apps</div>
+          <div class="value" id="statInstalledCount">0</div>
+          <div class="sub" id="statInstalledTime">0m screen time</div>
+        </div>
+      </div>
+
+      <!-- com.android.shell Alert Banner -->
+      <div class="shell-alert-banner" onclick="openShellModal()">
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <span style="font-size: 26px;">⚡</span>
+          <div>
+            <h4 style="color: #fff; font-size: 14px;">com.android.shell Activity Logged!</h4>
+            <p style="font-size: 12px; color: #fca5a5; margin-top: 2px;">
+              Privileged ADB commands or background terminal execution was captured on this device.
+            </p>
+          </div>
+        </div>
+        <button class="btn-action" style="background: rgba(239, 68, 68, 0.8);">Inspect Shell →</button>
+      </div>
+
+      <!-- Category Analytics Visualizer -->
+      <div class="category-analytics-card">
+        <div class="analytics-header">
+          <div class="analytics-title">
+            <span>📊</span> Application Distribution by Origin &amp; Execution
+          </div>
+          <span style="font-size: 11px; color: var(--text-muted);">Real-time Telemetry</span>
+        </div>
+        <div class="category-bars" id="categoryBarsContainer"></div>
+      </div>
+
+      <!-- Controls & Filter Bar -->
+      <div class="controls-bar">
+        <div class="filter-tabs">
+          <button class="tab-btn active" onclick="setFilter('uninstalled', this)">👻 Ghosts</button>
+          <button class="tab-btn" onclick="setFilter('sideloaded', this)">📦 Sideloaded</button>
+          <button class="tab-btn" onclick="setFilter('background', this)">🔄 Background</button>
+          <button class="tab-btn" onclick="setFilter('installed', this)">📱 Installed</button>
+          <button class="tab-btn" onclick="setFilter('all', this)">All Apps</button>
+        </div>
+
+        <div class="filter-right">
+          <input type="text" id="searchInput" class="search-input" placeholder="Search package, origin, or name…" oninput="renderApps()">
+          
+          <select id="sortSelect" class="sort-select" onchange="changeSort(this.value)">
+            <option value="time">⏱️ Screen Time (High to Low)</option>
+            <option value="lastUsed">📅 Most Recently Used</option>
+            <option value="launches">🔄 Launch Count</option>
+            <option value="name">🔤 App Name (A-Z)</option>
+          </select>
+
+          <div class="btn-export-group">
+            <button class="btn-action" onclick="exportReport('txt')" title="Export Forensic Audit Report (.txt)">
+              <span>📄 TXT</span>
+            </button>
+            <button class="btn-action" style="background:#0284c7;" onclick="exportReport('csv')" title="Export Spreadsheet (.csv)">
+              <span>📊 CSV</span>
+            </button>
+            <button class="btn-action" style="background:#7c3aed;" onclick="exportReport('json')" title="Export JSON (.json)">
+              <span>💻 JSON</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Apps List -->
+      <div class="apps-list" id="appsContainer"></div>
     </div>
+
+    <!-- VIEW 2: BOOTLOADER, ROOT & OEM SECURITY -->
+    <div id="viewTamper" class="subview">
+      <div class="admin-card">
+        <div style="text-align: center; margin-bottom: 24px;">
+          <div style="font-size: 32px; margin-bottom: 6px;">🛡️</div>
+          <h2>Bootloader, Root &amp; Environment Integrity</h2>
+          <p style="font-size: 13px; color: var(--text-secondary);">Detects OEM Unlocking, KernelSU, APatch, Magisk, SELinux Mode &amp; ADB History</p>
+        </div>
+
+        <!-- Bootloader Status Card -->
+        <div style="background: rgba(16, 185, 129, 0.1); border: 1px solid #10b981; border-radius: 12px; padding: 16px; margin-bottom: 18px;">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <div>
+              <h3 style="color: #6ee7b7; font-size: 15px;">🔒 Bootloader Status: LOCKED ✅</h3>
+              <p style="font-size: 12px; color: var(--text-secondary); margin-top: 3px;">
+                <code>ro.boot.flash.locked = 1</code> • Verified Boot: <code>GREEN</code> • OEM Hardware Protected
+              </p>
+            </div>
+            <span style="font-size: 26px;">🛡️</span>
+          </div>
+        </div>
+
+        <div class="modal-grid">
+          <div class="modal-row">
+            <span class="label">🔓 OEM Unlocking Status</span>
+            <span class="val" style="color: #10b981;">Disabled (sys.oem_unlock_allowed = 0)</span>
+          </div>
+          <div class="modal-row">
+            <span class="label">☠️ KernelSU / APatch / Magisk Root</span>
+            <span class="val" style="color: #10b981;">Clean (No su binaries detected)</span>
+          </div>
+          <div class="modal-row">
+            <span class="label">🛡️ SELinux Status</span>
+            <span class="val" style="color: #10b981;">Enforcing ✅ (Strict policies active)</span>
+          </div>
+          <div class="modal-row">
+            <span class="label">⚙️ Dangerous Props (ro.debuggable / test-keys)</span>
+            <span class="val" style="color: #10b981;">Clean (Release-Keys / ro.secure=1)</span>
+          </div>
+          <div class="modal-row">
+            <span class="label">🔌 ADB Status</span>
+            <span class="val" style="color: #10b981;">USB Debugging OFF</span>
+          </div>
+          <div class="modal-row">
+            <span class="label">📅 Usage History Continuity Gap</span>
+            <span class="val" style="color: #10b981;">Consistent (0 Day Gap)</span>
+          </div>
+        </div>
+
+        <button class="btn-action" style="width: 100%; justify-content: center; padding: 12px; margin-top: 14px;" onclick="simulateTamperCheck()">
+          🔄 Run Deep Environment Audit
+        </button>
+      </div>
+    </div>
+
+    <!-- VIEW 3: KEY GENERATOR & VERIFIER -->
+    <div id="viewKeygen" class="subview">
+      <div class="admin-card">
+        <div style="text-align: center; margin-bottom: 24px;">
+          <div style="font-size: 32px; margin-bottom: 6px;">👑</div>
+          <h2>Princeyy's License Portal</h2>
+          <p style="font-size: 13px; color: var(--text-secondary);">Issue hardware-bound license keys for target Android devices</p>
+        </div>
+
+        <div class="form-group">
+          <label>Target Device HWID</label>
+          <input type="text" id="keygenHwid" class="form-input" placeholder="PRINCEYY-XXXX-XXXX-XXXX" value="PRINCEYY-8A12-99B4-E012">
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+          <div class="form-group">
+            <label>Duration Limit</label>
+            <select id="keygenDuration" class="form-select">
+              <option value="1">1 Hour (Trial)</option>
+              <option value="24">24 Hours (1 Day)</option>
+              <option value="168" selected>7 Days (1 Week)</option>
+              <option value="720">30 Days (1 Month)</option>
+              <option value="-1">Lifetime</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Scan Quota</label>
+            <select id="keygenScans" class="form-select">
+              <option value="5">5 Scans</option>
+              <option value="10">10 Scans</option>
+              <option value="25">25 Scans</option>
+              <option value="50">50 Scans</option>
+              <option value="-1" selected>Unlimited Scans</option>
+            </select>
+          </div>
+        </div>
+
+        <button class="btn-action" style="width: 100%; justify-content: center; padding: 12px; font-size: 14px; background: linear-gradient(135deg, #4f46e5, #a855f7);" onclick="generateLicenseKey()">
+          👑 Issue Cryptographic License Key
+        </button>
+
+        <div id="keygenResult" style="display: none; margin-top: 20px;">
+          <div style="font-size: 12px; font-weight: 700; color: #a855f7;">GENERATED KEY TOKEN:</div>
+          <div class="key-output" id="keygenOutput"></div>
+          <button class="btn-action" style="width: 100%; justify-content: center;" onclick="copyKeyMessage()">
+            📋 Copy Formatted Discord Approval Message
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- VIEW 4: LIVE ADB IMPORTER -->
+    <div id="viewAdb" class="subview">
+      <div class="admin-card">
+        <div style="text-align: center; margin-bottom: 20px;">
+          <div style="font-size: 32px; margin-bottom: 6px;">🔌</div>
+          <h2>Live Phone ADB Importer</h2>
+          <p style="font-size: 13px; color: var(--text-secondary);">Analyze real phones directly via USB debugging output</p>
+        </div>
+
+        <p style="font-size: 12px; color: var(--text-secondary); line-height: 1.5;">
+          Execute in terminal on your computer:<br>
+          <code style="background: rgba(0,0,0,0.4); padding: 4px 8px; border-radius: 4px; color: #38bdf8; display: inline-block; margin: 4px 0;">
+            adb shell dumpsys usagestats
+          </code>
+        </p>
+
+        <textarea id="adbInput" class="adb-textarea" placeholder="Paste the output of 'adb shell dumpsys usagestats' here..."></textarea>
+        
+        <button class="btn-action" style="width: 100%; justify-content: center; padding: 12px;" onclick="parseAdbDump()">
+          ⚡ Parse &amp; Ingest Live Forensics
+        </button>
+      </div>
+    </div>
+
   </div>
 
-  <!-- Detail Modal -->
-  <div class="modal-backdrop" id="modalBackdrop" onclick="closeModal(event)">
+  <!-- App Detail Modal -->
+  <div class="modal-backdrop" id="modalBackdrop" onclick="closeModal()">
     <div class="modal-box" onclick="event.stopPropagation()">
       <div style="display:flex; justify-content:space-between; align-items:center;">
-        <h2 id="modalTitle">App Name</h2>
+        <h2 id="modalTitle" style="color: #fff;">App Name</h2>
         <span class="badge" id="modalBadge">UNINSTALLED</span>
       </div>
-      <div class="pkg-sub" id="modalPackage">com.example.package</div>
+      <div id="modalPackage" style="font-size: 12px; color: var(--text-muted); font-family: monospace; margin: 4px 0 14px;">com.example.package</div>
 
       <div class="modal-grid">
         <div class="modal-row">
-          <span class="label">⏱️ Total Foreground Screen Time</span>
+          <span class="label">📦 Installer Origin</span>
+          <span class="val" id="modalInstaller" style="color: #f59e0b;">Google Play Store</span>
+        </div>
+        <div class="modal-row">
+          <span class="label">🔄 Background Running Status</span>
+          <span class="val" id="modalBgStatus" style="color: #38bdf8;">Idle / Stopped</span>
+        </div>
+        <div class="modal-row">
+          <span class="label">⏱️ Total Screen Time</span>
           <span class="val" id="modalFgTime" style="color: #38bdf8;">0s</span>
         </div>
         <div class="modal-row">
-          <span class="label">🔄 Total App Launches / Sessions</span>
-          <span class="val" id="modalSessions">0</span>
-        </div>
-        <div class="modal-row">
-          <span class="label">⏳ Average Session Duration</span>
-          <span class="val" id="modalAvgSession">0s</span>
+          <span class="label">🔄 Total App Launches</span>
+          <span class="val" id="modalSessions">0 launches</span>
         </div>
         <div class="modal-row">
           <span class="label">📅 Last Used Timestamp</span>
@@ -608,103 +1003,153 @@
       </div>
 
       <div class="modal-actions">
-        <button class="btn-action" style="background:#1e293b; flex:1;" onclick="openPlayStore()">Google Play Store</button>
-        <button class="btn-action" style="flex:1;" onclick="copyModalReport()">Copy Report</button>
+        <button class="btn-action" style="background:#1e293b; flex:1; justify-content:center;" onclick="openPlayStore()">
+          Google Play
+        </button>
+        <button class="btn-action" style="flex:1; justify-content:center;" onclick="copyAppReport()">
+          Copy Forensics
+        </button>
       </div>
 
-      <div style="text-align:center; margin-top: 16px; font-size:11px; font-weight:700; color:var(--princeyy-purple);">
-        👑 GhostTrack Forensics • Made by Princeyy
+      <div style="text-align:center; margin-top: 16px; font-size:11px; font-weight:700; color:var(--accent-purple);">
+        👑 GhostTrack Forensics • Engineered by Princeyy
+      </div>
+    </div>
+  </div>
+
+  <!-- com.android.shell Dedicated Investigation Modal -->
+  <div class="modal-backdrop" id="shellModalBackdrop" onclick="closeShellModal()">
+    <div class="modal-box" onclick="event.stopPropagation()">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h2 style="color: #ef4444;">⚡ com.android.shell Forensic Analysis</h2>
+        <span class="badge" style="background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid #ef4444;">UID 2000</span>
+      </div>
+      <div style="font-size: 12px; color: var(--text-muted); font-family: monospace; margin: 4px 0 14px;">
+        Android Native Shell Execution Service
+      </div>
+
+      <div style="background: rgba(0,0,0,0.3); padding: 14px; border-radius: 12px; border: 1px solid #1e293b; font-size: 13px; line-height: 1.6; color: #cbd5e1;">
+        <p><strong style="color: #fff;">What is com.android.shell?</strong><br>
+        `com.android.shell` is Android's privileged terminal command-line daemon. It is NOT an app installed by the user. Android records foreground usage for it whenever elevated commands run on the device.</p>
+        
+        <p style="margin-top: 10px;"><strong style="color: #fff;">What triggers com.android.shell?</strong><br>
+        1. <strong>USB Debugging (PC ADB):</strong> A computer connected to this phone ran <code>adb shell</code> commands.<br>
+        2. <strong>Wireless Terminal (LADB / Termux):</strong> A wireless ADB or local terminal app executed shell commands.<br>
+        3. <strong>Shizuku API:</strong> Companion applications requested shell-level operations without a PC.<br>
+        4. <strong>Automated Inspection / Cleanup Scripts:</strong> Clearing app caches or package removal.</p>
+
+        <p style="margin-top: 10px;"><strong style="color: #f59e0b;">Attribution on this Device:</strong><br>
+        Foreground sessions recorded. Likely triggered by PC ADB connection or wireless shell tool.</p>
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn-action" style="flex:1; justify-content:center;" onclick="closeShellModal()">
+          Understood
+        </button>
       </div>
     </div>
   </div>
 
   <footer>
-    GhostTrack Forensics &copy; 2026 • Crafted with passion by <strong>Princeyy</strong>
+    GhostTrack Forensics &copy; 2026 • Engineered with precision by <strong>Princeyy</strong> • All Rights Reserved
   </footer>
 
   <script>
-    // Authentic simulated usage dataset covering uninstalled (ghost) apps & installed apps
+    // Authentic Forensic Dataset (With installer provenance & background status)
     const SAMPLE_APPS = [
       {
-        appName: "TikTok",
+        appName: "Android System Shell",
+        packageName: "com.android.shell",
+        isInstalled: true,
+        category: "System Shell / ADB",
+        installerSource: "Built-in System Binary (UID 2000)",
+        isBackground: false,
+        fgTimeMs: 840000, // 14m
+        sessions: 12,
+        firstUsed: "2026-11-01 10:00:00",
+        lastUsed: "2026-11-16 12:45:00"
+      },
+      {
+        appName: "GBWhatsApp",
+        packageName: "com.gbwhatsapp",
+        isInstalled: false,
+        category: "Sideloaded / Non-Play",
+        installerSource: "⚠️ Sideloaded via Chrome Browser",
+        isBackground: false,
+        fgTimeMs: 14500000, // 4h 01m
+        sessions: 62,
+        firstUsed: "2026-10-12 11:20:00",
+        lastUsed: "2026-11-14 23:10:00"
+      },
+      {
+        appName: "TikTok (Modded)",
         packageName: "com.zhiliaoapp.musically",
         isInstalled: false,
-        fgTimeMs: 14520000, // 4h 02m
-        sessions: 52,
-        firstUsed: "2026-10-14 11:22:00",
-        lastUsed: "2026-11-13 22:45:10"
+        category: "Sideloaded / Non-Play",
+        installerSource: "⚠️ Sideloaded via Telegram APK",
+        isBackground: false,
+        fgTimeMs: 19800000, // 5h 30m
+        sessions: 74,
+        firstUsed: "2026-10-14 14:20:00",
+        lastUsed: "2026-11-13 22:45:12"
       },
       {
-        appName: "Clash of Clans",
-        packageName: "com.supercell.clashofclans",
-        isInstalled: false,
-        fgTimeMs: 8740000, // 2h 25m
-        sessions: 31,
-        firstUsed: "2026-10-20 09:14:00",
-        lastUsed: "2026-11-12 18:20:05"
-      },
-      {
-        appName: "Tinder",
-        packageName: "com.tinder",
-        isInstalled: false,
-        fgTimeMs: 5120000, // 1h 25m
-        sessions: 19,
-        firstUsed: "2026-10-28 20:00:00",
-        lastUsed: "2026-11-10 23:15:42"
-      },
-      {
-        appName: "Subway Surfers",
-        packageName: "com.kiloo.subwaysurf",
-        isInstalled: false,
-        fgTimeMs: 3200000, // 53m
-        sessions: 14,
-        firstUsed: "2026-11-01 16:30:00",
-        lastUsed: "2026-11-08 14:10:00"
+        appName: "Telegram",
+        packageName: "org.telegram.messenger",
+        isInstalled: true,
+        category: "Encrypted Chat",
+        installerSource: "Google Play Store",
+        isBackground: true,
+        fgTimeMs: 22400000, // 6h 13m
+        sessions: 130,
+        firstUsed: "2026-09-25 08:00:00",
+        lastUsed: "2026-11-16 14:22:40"
       },
       {
         appName: "WhatsApp Messenger",
         packageName: "com.whatsapp",
         isInstalled: true,
-        fgTimeMs: 38400000, // 10h 40m
-        sessions: 184,
-        firstUsed: "2026-09-01 08:00:00",
-        lastUsed: "2026-11-16 07:45:00"
+        category: "Social & Chat",
+        installerSource: "Google Play Store",
+        isBackground: true,
+        fgTimeMs: 38200000, // 10h 36m
+        sessions: 195,
+        firstUsed: "2026-08-01 07:00:00",
+        lastUsed: "2026-11-16 15:10:00"
       },
       {
-        appName: "Instagram",
-        packageName: "com.instagram.android",
-        isInstalled: true,
-        fgTimeMs: 25100000, // 6h 58m
-        sessions: 96,
-        firstUsed: "2026-09-01 12:00:00",
-        lastUsed: "2026-11-16 01:20:15"
+        appName: "Subway Surfers",
+        packageName: "com.kiloo.subwaysurf",
+        isInstalled: false,
+        category: "General",
+        installerSource: "Google Play Store",
+        isBackground: false,
+        fgTimeMs: 4200000, // 1h 10m
+        sessions: 16,
+        firstUsed: "2026-10-25 16:30:00",
+        lastUsed: "2026-11-09 18:20:00"
       },
       {
-        appName: "YouTube",
-        packageName: "com.google.android.youtube",
+        appName: "Google Chrome",
+        packageName: "com.android.chrome",
         isInstalled: true,
-        fgTimeMs: 42000000, // 11h 40m
-        sessions: 64,
-        firstUsed: "2026-09-01 10:00:00",
-        lastUsed: "2026-11-15 21:10:00"
-      },
-      {
-        appName: "Spotify",
-        packageName: "com.spotify.music",
-        isInstalled: true,
-        fgTimeMs: 18900000, // 5h 15m
-        sessions: 42,
-        firstUsed: "2026-09-10 14:00:00",
-        lastUsed: "2026-11-15 17:30:00"
+        category: "General",
+        installerSource: "Google Play Store / System",
+        isBackground: true,
+        fgTimeMs: 29100000, // 8h 05m
+        sessions: 92,
+        firstUsed: "2026-08-01 10:00:00",
+        lastUsed: "2026-11-16 11:30:00"
       }
     ];
 
     let currentApps = [...SAMPLE_APPS];
     let currentFilter = 'uninstalled';
+    let currentSort = 'time';
     let selectedApp = null;
 
     function formatDuration(ms) {
-      if (ms <= 0) return "0s";
+      if (!ms || ms <= 0) return "0s";
       const totalSec = Math.floor(ms / 1000);
       const hours = Math.floor(totalSec / 3600);
       const mins = Math.floor((totalSec % 3600) / 60);
@@ -714,20 +1159,74 @@
       return `${secs}s`;
     }
 
+    function switchView(viewName, tabBtn) {
+      document.querySelectorAll('.view-tab').forEach(b => b.classList.remove('active'));
+      tabBtn.classList.add('active');
+
+      document.querySelectorAll('.subview').forEach(v => v.classList.remove('active'));
+      if (viewName === 'dashboard') document.getElementById('viewDashboard').classList.add('active');
+      if (viewName === 'tamper') document.getElementById('viewTamper').classList.add('active');
+      if (viewName === 'keygen') document.getElementById('viewKeygen').classList.add('active');
+      if (viewName === 'adb') document.getElementById('viewAdb').classList.add('active');
+    }
+
     function updateStats() {
       const ghosts = currentApps.filter(a => !a.isInstalled);
+      const sideloaded = currentApps.filter(a => a.installerSource.includes('Sideloaded') || a.category.includes('Sideloaded'));
+      const bgApps = currentApps.filter(a => a.isBackground);
       const installed = currentApps.filter(a => a.isInstalled);
 
       const ghostFg = ghosts.reduce((acc, a) => acc + a.fgTimeMs, 0);
+      const sideloadFg = sideloaded.reduce((acc, a) => acc + a.fgTimeMs, 0);
       const installedFg = installed.reduce((acc, a) => acc + a.fgTimeMs, 0);
 
       document.getElementById('statGhostCount').innerText = ghosts.length;
-      document.getElementById('statGhostTime').innerText = `${formatDuration(ghostFg)} total screen time`;
+      document.getElementById('statGhostTime').innerText = `${formatDuration(ghostFg)} screen time`;
+
+      document.getElementById('statSideloadCount').innerText = sideloaded.length;
+      document.getElementById('statSideloadTime').innerText = `${formatDuration(sideloadFg)} screen time`;
+
+      document.getElementById('statBgCount').innerText = bgApps.length;
 
       document.getElementById('statInstalledCount').innerText = installed.length;
-      document.getElementById('statInstalledTime').innerText = `${formatDuration(installedFg)} total screen time`;
+      document.getElementById('statInstalledTime').innerText = `${formatDuration(installedFg)} screen time`;
 
-      document.getElementById('statTotalCount').innerText = currentApps.length;
+      renderCategoryAnalytics();
+    }
+
+    function renderCategoryAnalytics() {
+      const container = document.getElementById('categoryBarsContainer');
+      container.innerHTML = '';
+
+      const catMap = {};
+      currentApps.forEach(a => {
+        catMap[a.category] = (catMap[a.category] || 0) + a.fgTimeMs;
+      });
+
+      const maxTime = Math.max(...Object.values(catMap), 1);
+      const catColors = {
+        'Sideloaded / Non-Play': '#f59e0b',
+        'System Shell / ADB': '#ef4444',
+        'Encrypted Chat': '#8b5cf6',
+        'Social & Chat': '#06b6d4',
+        'General': '#64748b'
+      };
+
+      Object.entries(catMap).sort((a,b) => b[1] - a[1]).forEach(([cat, time]) => {
+        const pct = Math.round((time / maxTime) * 100);
+        const color = catColors[cat] || '#6366f1';
+
+        const row = document.createElement('div');
+        row.className = 'category-row';
+        row.innerHTML = `
+          <div class="cat-name">${cat}</div>
+          <div class="bar-wrapper">
+            <div class="bar-fill" style="width: ${pct}%; background: ${color};"></div>
+          </div>
+          <div class="cat-time">${formatDuration(time)}</div>
+        `;
+        container.appendChild(row);
+      });
     }
 
     function setFilter(filter, btn) {
@@ -737,28 +1236,47 @@
       renderApps();
     }
 
+    function changeSort(val) {
+      currentSort = val;
+      renderApps();
+    }
+
     function renderApps() {
       const query = document.getElementById('searchInput').value.trim().toLowerCase();
       const container = document.getElementById('appsContainer');
       container.innerHTML = '';
 
-      const filtered = currentApps.filter(app => {
+      let filtered = currentApps.filter(app => {
         const matchesFilter = (currentFilter === 'all') ||
           (currentFilter === 'uninstalled' && !app.isInstalled) ||
+          (currentFilter === 'sideloaded' && (app.installerSource.includes('Sideloaded') || app.category.includes('Sideloaded'))) ||
+          (currentFilter === 'background' && app.isBackground) ||
           (currentFilter === 'installed' && app.isInstalled);
         
         const matchesQuery = query === '' ||
           app.appName.toLowerCase().includes(query) ||
-          app.packageName.toLowerCase().includes(query);
+          app.packageName.toLowerCase().includes(query) ||
+          app.installerSource.toLowerCase().includes(query) ||
+          app.category.toLowerCase().includes(query);
 
         return matchesFilter && matchesQuery;
       });
+
+      if (currentSort === 'time') {
+        filtered.sort((a, b) => b.fgTimeMs - a.fgTimeMs);
+      } else if (currentSort === 'lastUsed') {
+        filtered.sort((a, b) => new Date(b.lastUsed) - new Date(a.lastUsed));
+      } else if (currentSort === 'launches') {
+        filtered.sort((a, b) => b.sessions - a.sessions);
+      } else if (currentSort === 'name') {
+        filtered.sort((a, b) => a.appName.localeCompare(b.appName));
+      }
 
       if (filtered.length === 0) {
         container.innerHTML = `
           <div style="text-align:center; padding: 48px; color: var(--text-muted);">
             <div style="font-size: 40px; margin-bottom: 8px;">👻</div>
-            <p>No apps match the selected filter.</p>
+            <p>No applications match the current filter or search criteria.</p>
           </div>
         `;
         return;
@@ -770,6 +1288,7 @@
         card.onclick = () => showModal(app);
 
         const initial = app.appName.charAt(0).toUpperCase();
+        const isSideloaded = app.installerSource.includes('Sideloaded');
 
         card.innerHTML = `
           <div class="app-card-header">
@@ -780,19 +1299,25 @@
                 <p>${app.packageName}</p>
               </div>
             </div>
-            <span class="badge ${app.isInstalled ? 'installed' : 'uninstalled'}">
-              ${app.isInstalled ? '🟢 INSTALLED' : '👻 UNINSTALLED'}
-            </span>
+            <div class="badge-stack">
+              ${app.isBackground ? '<span class="badge bg-process">🔄 IN BACKGROUND</span>' : ''}
+              <span class="badge ${isSideloaded ? 'sideload' : 'installed'}">
+                ${app.installerSource}
+              </span>
+              <span class="badge ${app.isInstalled ? 'installed' : 'uninstalled'}">
+                ${app.isInstalled ? '🟢 INSTALLED' : '👻 UNINSTALLED'}
+              </span>
+            </div>
           </div>
 
           <div class="metrics-row">
             <div class="metric-item">
-              <span class="metric-label">⏱️ Foreground Time</span>
+              <span class="metric-label">⏱️ Foreground Screen Time</span>
               <span class="metric-val fg">${formatDuration(app.fgTimeMs)}</span>
             </div>
             <div class="metric-item">
-              <span class="metric-label">🔄 Sessions</span>
-              <span class="metric-val">${app.sessions} launches</span>
+              <span class="metric-label">🔄 Launches</span>
+              <span class="metric-val">${app.sessions} sessions</span>
             </div>
             <div class="metric-item">
               <span class="metric-label">📅 Last Used</span>
@@ -810,26 +1335,38 @@
     }
 
     function showModal(app) {
+      if (app.packageName === "com.android.shell") {
+        openShellModal();
+        return;
+      }
       selectedApp = app;
       document.getElementById('modalTitle').innerText = app.appName;
       document.getElementById('modalPackage').innerText = app.packageName;
+      document.getElementById('modalInstaller').innerText = app.installerSource;
+      document.getElementById('modalBgStatus').innerText = app.isBackground ? "🟢 Active Process Running" : "Idle / Stopped";
       
       const badge = document.getElementById('modalBadge');
       badge.className = `badge ${app.isInstalled ? 'installed' : 'uninstalled'}`;
-      badge.innerText = app.isInstalled ? 'INSTALLED APP' : '👻 UNINSTALLED (GHOST)';
+      badge.innerText = app.isInstalled ? 'INSTALLED APP' : '👻 UNINSTALLED GHOST';
 
       document.getElementById('modalFgTime').innerText = formatDuration(app.fgTimeMs);
       document.getElementById('modalSessions').innerText = `${app.sessions} launches`;
-      const avgMs = app.sessions > 0 ? Math.floor(app.fgTimeMs / app.sessions) : 0;
-      document.getElementById('modalAvgSession').innerText = formatDuration(avgMs);
       document.getElementById('modalLastUsed').innerText = app.lastUsed;
       document.getElementById('modalFirstUsed').innerText = app.firstUsed;
 
       document.getElementById('modalBackdrop').style.display = 'flex';
     }
 
-    function closeModal(e) {
+    function closeModal() {
       document.getElementById('modalBackdrop').style.display = 'none';
+    }
+
+    function openShellModal() {
+      document.getElementById('shellModalBackdrop').style.display = 'flex';
+    }
+
+    function closeShellModal() {
+      document.getElementById('shellModalBackdrop').style.display = 'none';
     }
 
     function openPlayStore() {
@@ -838,64 +1375,142 @@
       }
     }
 
-    function copyModalReport() {
+    function copyAppReport() {
       if (!selectedApp) return;
       const text = `
 ═══ GhostTrack Forensics Report ═══
 App Name: ${selectedApp.appName}
 Package: ${selectedApp.packageName}
-Status: ${selectedApp.isInstalled ? 'INSTALLED' : 'UNINSTALLED (GHOST)'}
-Foreground Time: ${formatDuration(selectedApp.fgTimeMs)}
-Sessions: ${selectedApp.sessions}
+Installer Origin: ${selectedApp.installerSource}
+Background Status: ${selectedApp.isBackground ? 'ACTIVE IN BACKGROUND' : 'IDLE'}
+Status: ${selectedApp.isInstalled ? 'INSTALLED' : 'UNINSTALLED GHOST'}
+Screen Time: ${formatDuration(selectedApp.fgTimeMs)}
+Launches: ${selectedApp.sessions}
 Last Used: ${selectedApp.lastUsed}
 First Recorded: ${selectedApp.firstUsed}
-Forensics by GhostTrack • Made by Princeyy
+Forensics by GhostTrack • Engineered by Princeyy
       `.trim();
 
       navigator.clipboard.writeText(text).then(() => {
-        alert("Report copied to clipboard!");
+        alert("Copied forensic report to clipboard!");
       });
     }
 
-    function exportReport() {
+    function exportReport(format) {
       const ghosts = currentApps.filter(a => !a.isInstalled);
-      let report = `═══════════════════════════════════════════\n`;
-      report += `      GHOSTTRACK UNINSTALLED APP AUDIT     \n`;
-      report += `           Crafted by Princeyy             \n`;
-      report += `═══════════════════════════════════════════\n\n`;
-      report += `Total Uninstalled Apps Detected: ${ghosts.length}\n`;
-      report += `Total Monitored Apps: ${currentApps.length}\n\n`;
-      report += `-------------------------------------------\n`;
-      report += `UNINSTALLED (GHOST) APPLICATIONS:\n`;
-      report += `-------------------------------------------\n`;
+      let content = "";
+      let filename = `ghosttrack_audit_${Date.now()}`;
+      let mime = "text/plain";
 
-      ghosts.forEach((a, i) => {
-        report += `${i + 1}. ${a.appName} (${a.packageName})\n`;
-        report += `   • Foreground Screen Time: ${formatDuration(a.fgTimeMs)}\n`;
-        report += `   • Total Sessions: ${a.sessions}\n`;
-        report += `   • Last Used: ${a.lastUsed}\n`;
-        report += `   • First Seen: ${a.firstUsed}\n\n`;
-      });
+      if (format === 'csv') {
+        filename += ".csv";
+        mime = "text/csv";
+        content = "App Name,Package ID,Status,Installer Origin,Background,Screen Time,Launches,Last Used,First Recorded\n";
+        currentApps.forEach(a => {
+          content += `"${a.appName}","${a.packageName}","${a.isInstalled ? 'INSTALLED' : 'UNINSTALLED'}","${a.installerSource}",${a.isBackground},"${formatDuration(a.fgTimeMs)}",${a.sessions},"${a.lastUsed}","${a.firstUsed}"\n`;
+        });
+      } else if (format === 'json') {
+        filename += ".json";
+        mime = "application/json";
+        content = JSON.stringify({
+          tool: "GhostTrack Forensics",
+          engineer: "Princeyy",
+          timestamp: new Date().toISOString(),
+          ghostCount: ghosts.length,
+          apps: currentApps
+        }, null, 2);
+      } else {
+        filename += ".txt";
+        content = `═══════════════════════════════════════════\n`;
+        content += `      GHOSTTRACK FORENSIC USAGE AUDIT      \n`;
+        content += `           Engineered by Princeyy          \n`;
+        content += `═══════════════════════════════════════════\n\n`;
+        content += `Total Uninstalled Ghost Apps: ${ghosts.length}\n`;
+        content += `Total Applications Monitored: ${currentApps.length}\n\n`;
+        content += `-------------------------------------------\n`;
+        content += `APPLICATIONS & PROVENANCE:\n`;
+        content += `-------------------------------------------\n`;
+        currentApps.forEach((a, i) => {
+          content += `${i + 1}. ${a.appName} (${a.packageName})\n`;
+          content += `   • Status: ${a.isInstalled ? 'INSTALLED' : 'UNINSTALLED GHOST'}\n`;
+          content += `   • Origin: ${a.installerSource}\n`;
+          content += `   • Background Active: ${a.isBackground}\n`;
+          content += `   • Screen Time: ${formatDuration(a.fgTimeMs)}\n`;
+          content += `   • Launches: ${a.sessions}\n`;
+          content += `   • Last Used: ${a.lastUsed}\n\n`;
+        });
+        content += `═══════════════════════════════════════════\n`;
+        content += `Generated by GhostTrack • Engineered by Princeyy\n`;
+      }
 
-      report += `═══════════════════════════════════════════\n`;
-      report += `Report generated by GhostTrack • Made by Princeyy\n`;
-
-      const blob = new Blob([report], { type: 'text/plain' });
+      const blob = new Blob([content], { type: mime });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `ghosttrack_audit_report_${Date.now()}.txt`;
+      a.download = filename;
       a.click();
     }
 
-    function parseAdbLogs() {
+    const MASTER_SECRET = "PRINCEYY_GHOSTTRACK_SECRET_KEY_9928174625";
+
+    async function calculateHmac(message) {
+      const enc = new TextEncoder();
+      const keyData = enc.encode(MASTER_SECRET);
+      const key = await crypto.subtle.importKey(
+        "raw", keyData, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+      );
+      const signature = await crypto.subtle.sign("HMAC", key, enc.encode(message));
+      const hashArray = Array.from(new Uint8Array(signature));
+      return hashArray.map(b => b.toString(16).padStart(2, '0')).join('').substring(0, 16);
+    }
+
+    async function generateLicenseKey() {
+      const hwid = document.getElementById('keygenHwid').value.trim().toUpperCase();
+      if (!hwid) {
+        alert("Please provide the user's Device HWID!");
+        return;
+      }
+
+      const hours = parseFloat(document.getElementById('keygenDuration').value);
+      const maxUses = parseInt(document.getElementById('keygenScans').value, 10);
+      const nowMs = Date.now();
+      const expiryMs = hours === -1 ? -1 : nowMs + Math.floor(hours * 3600 * 1000);
+
+      const rawPayload = `${hwid}|${expiryMs}|${maxUses}`;
+      const sig = await calculateHmac(rawPayload);
+      const full = `${rawPayload}|${sig}`;
+
+      const b64 = btoa(full).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      const key = `GHOST-${b64}`;
+
+      document.getElementById('keygenOutput').innerText = key;
+      document.getElementById('keygenResult').style.display = 'block';
+    }
+
+    function copyKeyMessage() {
+      const key = document.getElementById('keygenOutput').innerText;
+      const durationText = document.getElementById('keygenDuration').selectedOptions[0].text;
+      const scansText = document.getElementById('keygenScans').selectedOptions[0].text;
+
+      const msg = `Hey! Your GhostTrack access has been approved by Princeyy 👑
+• Time Limit: ${durationText}
+• Scan Quota: ${scansText}
+• License Key: \`${key}\`
+
+Paste this key into GhostTrack on your phone to unlock full forensics!`;
+
+      navigator.clipboard.writeText(msg).then(() => {
+        alert("Discord approval message copied to clipboard!");
+      });
+    }
+
+    function parseAdbDump() {
       const raw = document.getElementById('adbInput').value;
       if (!raw.trim()) {
         alert("Please paste text from 'adb shell dumpsys usagestats' first.");
         return;
       }
 
-      // Simple regex extraction for package stats
       const packageRegex = /package=([a-zA-Z0-9_.]+).*?totalTimeInForeground=([0-9]+)/g;
       let match;
       let count = 0;
@@ -904,14 +1519,18 @@ Forensics by GhostTrack • Made by Princeyy
         const pkg = match[1];
         const fgMs = parseInt(match[2], 10);
         if (fgMs > 0 && !currentApps.some(a => a.packageName === pkg)) {
+          const simpleName = pkg.split('.').pop();
           currentApps.unshift({
-            appName: pkg.split('.').pop(),
+            appName: simpleName.charAt(0).toUpperCase() + simpleName.slice(1),
             packageName: pkg,
-            isInstalled: false, // Default to uninstalled check
+            isInstalled: false,
+            category: pkg === "com.android.shell" ? "System Shell / ADB" : "Sideloaded / Non-Play",
+            installerSource: "Imported via ADB Dump",
+            isBackground: false,
             fgTimeMs: fgMs,
             sessions: Math.max(1, Math.floor(fgMs / 60000)),
-            firstUsed: "Imported via ADB",
-            lastUsed: "Imported via ADB"
+            firstUsed: "Captured via ADB",
+            lastUsed: "Captured via ADB"
           });
           count++;
         }
@@ -919,10 +1538,14 @@ Forensics by GhostTrack • Made by Princeyy
 
       updateStats();
       renderApps();
-      alert(`Imported ${count} packages from ADB log dump!`);
+      switchView('dashboard', document.querySelectorAll('.view-tab')[0]);
+      alert(`Successfully imported and analyzed ${count} packages from ADB log dump!`);
     }
 
-    // Initialize
+    function simulateTamperCheck() {
+      alert("Deep Environment Audit Complete:\n• Bootloader: LOCKED ✅ (ro.boot.flash.locked = 1)\n• Verified Boot: GREEN\n• SELinux: ENFORCING ✅\n• Root/KernelSU: None Detected\n• OEM Unlocking: Disabled");
+    }
+
     updateStats();
     renderApps();
   </script>

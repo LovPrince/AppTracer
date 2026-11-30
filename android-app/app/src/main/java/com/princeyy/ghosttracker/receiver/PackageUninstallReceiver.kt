@@ -1,0 +1,160 @@
+package com.princeyy.ghosttracker.receiver
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import com.princeyy.ghosttracker.R
+import com.princeyy.ghosttracker.util.KnownAppsCatalog
+
+/**
+ * BroadcastReceiver that listens for Android system-level package removal events.
+ *
+ * When ANY app is uninstalled on the device, Android broadcasts ACTION_PACKAGE_REMOVED.
+ * We catch this instantly and:
+ *   1. Save it to a persistent "recently_uninstalled" log
+ *   2. Post an immediate forensic notification alert to user
+ *
+ * Developed by Princeyy
+ */
+class PackageUninstallReceiver : BroadcastReceiver() {
+
+    override fun onReceive(context: Context, intent: Intent) {
+        val action = intent.action
+        if (action != Intent.ACTION_PACKAGE_REMOVED && action != Intent.ACTION_PACKAGE_FULLY_REMOVED) {
+            return
+        }
+
+        // Skip if it's a package being updated (not a true uninstall)
+        val isUpdate = intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)
+        if (isUpdate) return
+
+        val packageName = intent.data?.schemeSpecificPart ?: return
+        if (packageName.isBlank() || packageName == context.packageName) return
+
+        // Try to get the friendly name from the installed cache (we stored it before removal)
+        val prefs = context.getSharedPreferences("princeyy_installed_cache", Context.MODE_PRIVATE)
+        val seenPackages = prefs.getStringSet("seen_packages", emptySet()) ?: emptySet()
+
+        var cachedName: String? = null
+        for (entry in seenPackages) {
+            val parts = entry.split("|")
+            if (parts.getOrNull(0) == packageName) {
+                cachedName = parts.getOrNull(1)
+                break
+            }
+        }
+
+        // Also try the catalog, or derive from package name
+        val appName = when {
+            !cachedName.isNullOrBlank() -> cachedName
+            else -> KnownAppsCatalog.resolveAppName(packageName)
+        }
+
+        val uninstallTime = System.currentTimeMillis()
+
+        // Write to the uninstall log
+        val uninstallPrefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val existingLog = uninstallPrefs.getStringSet(KEY_UNINSTALLED, mutableSetOf()) ?: mutableSetOf()
+
+        // Remove any existing entry for this package (avoid duplicates if re-uninstalled)
+        val updatedLog = existingLog.filter { entry ->
+            entry.split("|").getOrNull(0) != packageName
+        }.toMutableSet()
+
+        // Format: packageName|appName|uninstallTimeMs
+        updatedLog.add("$packageName|$appName|$uninstallTime")
+
+        // Keep only the last 200 entries to prevent unbounded growth
+        val trimmedLog = if (updatedLog.size > 200) {
+            updatedLog.sortedByDescending {
+                it.split("|").getOrNull(2)?.toLongOrNull() ?: 0L
+            }.take(200).toSet()
+        } else {
+            updatedLog
+        }
+
+        uninstallPrefs.edit().putStringSet(KEY_UNINSTALLED, trimmedLog).apply()
+
+        // Dispatch instant forensic notification
+        showUninstallNotification(context, appName, packageName)
+    }
+
+    private fun showUninstallNotification(context: Context, appName: String, packageName: String) {
+        try {
+            val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+            val channelId = "ghosttrack_uninstalls"
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val channel = NotificationChannel(
+                    channelId,
+                    "GhostTrack Forensics Alerts",
+                    NotificationManager.IMPORTANCE_HIGH
+                ).apply {
+                    description = "Alerts when apps are uninstalled from the device"
+                    enableLights(true)
+                    lightColor = android.graphics.Color.RED
+                    enableVibration(true)
+                }
+                notificationManager.createNotificationChannel(channel)
+            }
+
+            val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)
+            val pendingIntent = if (launchIntent != null) {
+                PendingIntent.getActivity(
+                    context,
+                    packageName.hashCode(),
+                    launchIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0)
+                )
+            } else null
+
+            val notification = NotificationCompat.Builder(context, channelId)
+                .setSmallIcon(R.mipmap.ic_launcher)
+                .setContentTitle("👻 Ghost App Detected: $appName")
+                .setContentText("Package $packageName was just uninstalled.")
+                .setStyle(
+                    NotificationCompat.BigTextStyle()
+                        .bigText("🚨 FORENSIC ALERT: '$appName' ($packageName) was just uninstalled from this phone. Open GhostTrack to view full forensic timeline.")
+                )
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setAutoCancel(true)
+                .apply {
+                    if (pendingIntent != null) setContentIntent(pendingIntent)
+                }
+                .build()
+
+            notificationManager.notify(packageName.hashCode(), notification)
+        } catch (e: Throwable) {
+            // Silently ignore notification failure
+        }
+    }
+
+    companion object {
+        const val PREFS_NAME = "princeyy_uninstall_log"
+        const val KEY_UNINSTALLED = "uninstalled_packages"
+
+        /**
+         * Returns all uninstalled package entries from the persistent log.
+         * Format per entry: "packageName|appName|uninstallTimeMs"
+         */
+        fun getUninstallLog(context: Context): Set<String> {
+            return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getStringSet(KEY_UNINSTALLED, emptySet()) ?: emptySet()
+        }
+
+        /**
+         * Remove a specific package from the uninstall log
+         * (e.g. when user manually clears it, or the app is reinstalled)
+         */
+        fun removeFromLog(context: Context, packageName: String) {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val current = prefs.getStringSet(KEY_UNINSTALLED, emptySet()) ?: emptySet()
+            val updated = current.filter { it.split("|").getOrNull(0) != packageName }.toSet()
+            prefs.edit().putStringSet(KEY_UNINSTALLED, updated).apply()
+        }
+    }
+}

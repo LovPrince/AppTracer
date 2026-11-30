@@ -9,12 +9,13 @@ import hmac
 import hashlib
 import base64
 import time
+import datetime
 import os
 
 # ==============================================================================
 # CONFIGURATION
 # ==============================================================================
-BOT_TOKEN = "YOUR_DISCORD_BOT_TOKEN_HERE"  # Paste your bot token from discord.com/developers
+BOT_TOKEN = os.getenv("DISCORD_BOT_TOKEN", "YOUR_DISCORD_BOT_TOKEN_HERE")
 MASTER_SECRET = "PRINCEYY_GHOSTTRACK_SECRET_KEY_9928174625"
 ADMIN_USER_IDS = []  # Put your Discord User ID here (e.g. [123456789012345678]) so only YOU can generate keys!
 
@@ -44,6 +45,44 @@ def generate_key_token(hwid: str, duration_hours: float, max_uses: int) -> str:
 
     b64 = base64.urlsafe_b64encode(full_payload.encode('utf-8')).decode('utf-8').rstrip('=')
     return f"GHOST-{b64}"
+
+def verify_key_token(key_str: str) -> dict:
+    key_str = key_str.strip()
+    if not key_str.startswith("GHOST-"):
+        return {"valid": False, "error": "Invalid format. Key must start with GHOST-"}
+
+    b64 = key_str[6:]
+    missing_padding = len(b64) % 4
+    if missing_padding:
+        b64 += '=' * (4 - missing_padding)
+
+    try:
+        decoded = base64.urlsafe_b64decode(b64).decode('utf-8')
+        parts = decoded.split("|")
+        if len(parts) != 4:
+            return {"valid": False, "error": "Invalid key structure"}
+
+        hwid, expiry_ms_str, max_uses_str, signature = parts
+        expiry_ms = int(expiry_ms_str)
+        max_uses = int(max_uses_str)
+
+        expected_sig = calculate_hmac(f"{hwid}|{expiry_ms}|{max_uses}")
+        if signature != expected_sig:
+            return {"valid": False, "error": "Signature mismatch (Forged or altered key)"}
+
+        now_ms = int(time.time() * 1000)
+        is_expired = (expiry_ms != -1 and now_ms >= expiry_ms)
+        expiry_readable = "Lifetime" if expiry_ms == -1 else datetime.datetime.fromtimestamp(expiry_ms / 1000).strftime('%Y-%m-%d %H:%M:%S UTC')
+
+        return {
+            "valid": True,
+            "hwid": hwid,
+            "expiry_date": expiry_readable,
+            "is_expired": is_expired,
+            "max_uses": "Unlimited" if max_uses == -1 else f"{max_uses} Scans"
+        }
+    except Exception as e:
+        return {"valid": False, "error": str(e)}
 
 def parse_duration_str(d_str: str) -> tuple[float, str]:
     d_str = d_str.strip().lower()
@@ -100,71 +139,70 @@ async def slash_gen(interaction: discord.Interaction, hwid: str, duration: str =
         scans_label = "Unlimited Scans"
     else:
         try:
-            max_uses = int(scans)
+            max_uses = int(scans.replace("scans", "").strip())
             scans_label = f"{max_uses} Scans"
-        except ValueError:
-            await interaction.response.send_message("❌ Invalid scans number. Use a number like `10` or `unlimited`", ephemeral=True)
+        except Exception:
+            await interaction.response.send_message("❌ Invalid scan limit. Use numbers like `5`, `10`, `50`, or `unlimited`", ephemeral=True)
             return
 
     key = generate_key_token(hwid, hours, max_uses)
 
     embed = discord.Embed(
-        title="👑 GhostTrack License Key Generated",
-        description="Here is the authorized license key for the requested device.",
+        title="👑 GhostTrack License Issued",
+        description="A new VIP access license has been approved by Princeyy.",
         color=0x8B5CF6
     )
-    embed.add_field(name="📱 Device HWID", value=f"`{hwid.upper()}`", inline=False)
-    embed.add_field(name="⏳ Time Limit", value=f"**{duration_label}**", inline=True)
-    embed.add_field(name="🔄 Scan Limit", value=f"**{scans_label}**", inline=True)
-    embed.add_field(name="🔑 License Key (Tap to Copy)", value=f"```{key}```", inline=False)
-    embed.set_footer(text="GhostTrack Security • Made by Princeyy")
-
-    copy_msg = (
-        f"Hey! Your GhostTrack access has been approved by Princeyy 👑\n"
-        f"• Time Limit: **{duration_label}**\n"
-        f"• Scan Limit: **{scans_label}**\n"
-        f"• License Key: `{key}`\n\n"
-        f"*Paste this key into GhostTrack to unlock the app!*"
-    )
-
-    await interaction.response.send_message(embed=embed)
-    await interaction.followup.send(f"**Copy-paste text for the user:**\n{copy_msg}", ephemeral=True)
-
-# --- PREFIX COMMAND: !gen <hwid> <duration> <scans> ---
-@bot.command(name="gen")
-async def prefix_gen(ctx, hwid: str = None, duration: str = "7d", scans: str = "unlimited"):
-    if ADMIN_USER_IDS and ctx.author.id not in ADMIN_USER_IDS:
-        await ctx.reply("❌ Unauthorized: Only Princeyy can generate license keys!")
-        return
-
-    if not hwid:
-        await ctx.reply("❌ Usage: `!gen <HWID> [duration] [scans]`\nExample: `!gen PRINCEYY-8A12-99B4 7d 10`")
-        return
-
-    try:
-        hours, duration_label = parse_duration_str(duration)
-        max_uses = -1 if scans.lower() in ["unlimited", "inf", "-1"] else int(scans)
-        scans_label = "Unlimited Scans" if max_uses == -1 else f"{max_uses} Scans"
-    except Exception as e:
-        await ctx.reply(f"❌ Error: {e}")
-        return
-
-    key = generate_key_token(hwid, hours, max_uses)
-
-    embed = discord.Embed(
-        title="👑 GhostTrack License Key Generated",
-        color=0x8B5CF6
-    )
-    embed.add_field(name="📱 Device HWID", value=f"`{hwid.upper()}`", inline=False)
+    embed.add_field(name="📱 Target HWID", value=f"`{hwid.upper()}`", inline=False)
     embed.add_field(name="⏳ Time Limit", value=duration_label, inline=True)
     embed.add_field(name="🔄 Scan Limit", value=scans_label, inline=True)
-    embed.add_field(name="🔑 Key", value=f"```{key}```", inline=False)
-    embed.set_footer(text="Made by Princeyy")
+    embed.add_field(name="🔑 License Key", value=f"```{key}```", inline=False)
+    embed.set_footer(text="GhostTrack Cryptographic License Vault • Crafted by Princeyy")
 
-    await ctx.reply(embed=embed)
+    await interaction.response.send_message(embed=embed)
+
+# --- SLASH COMMAND: /verify ---
+@bot.tree.command(name="verify", description="Inspect and verify an existing GhostTrack license key")
+@app_commands.describe(key="License key starting with GHOST-")
+async def slash_verify(interaction: discord.Interaction, key: str):
+    info = verify_key_token(key)
+    if not info.get("valid"):
+        await interaction.response.send_message(f"❌ **Invalid Key**: {info.get('error')}", ephemeral=True)
+        return
+
+    embed = discord.Embed(
+        title="🔍 License Verification Result",
+        description="Key decoded and cryptographically verified against master secret.",
+        color=0x10B981 if not info["is_expired"] else 0xEF4444
+    )
+    embed.add_field(name="📱 Bound HWID", value=f"`{info['hwid']}`", inline=False)
+    embed.add_field(name="⏳ Expiry Date", value=info["expiry_date"], inline=True)
+    embed.add_field(name="🔄 Quota", value=info["max_uses"], inline=True)
+    embed.add_field(name="⚠️ Status", value="🔴 EXPIRED" if info["is_expired"] else "🟢 ACTIVE", inline=True)
+    embed.set_footer(text="GhostTrack • Princeyy Security Engine")
+
+    await interaction.response.send_message(embed=embed)
+
+# --- SLASH COMMAND: /trial ---
+@bot.tree.command(name="trial", description="Issue a quick 24-hour trial key for a user")
+@app_commands.describe(hwid="User's Device HWID")
+async def slash_trial(interaction: discord.Interaction, hwid: str):
+    if ADMIN_USER_IDS and interaction.user.id not in ADMIN_USER_IDS:
+        await interaction.response.send_message("❌ Unauthorized: Only Princeyy can issue trial keys!", ephemeral=True)
+        return
+
+    key = generate_key_token(hwid, 24.0, 5)
+    await interaction.response.send_message(
+        f"🎉 **24-Hour Trial Key Approved by Princeyy!**\n"
+        f"• Bound HWID: `{hwid.upper()}`\n"
+        f"• Limits: 24 Hours / 5 Scans\n"
+        f"• Key: `{key}`"
+    )
 
 if __name__ == "__main__":
     if BOT_TOKEN == "YOUR_DISCORD_BOT_TOKEN_HERE":
-        print("⚠️ Please edit admin-tools/discord_bot.py and set your BOT_TOKEN!")
+        print("=" * 65)
+        print("⚠️ Warning: DISCORD_BOT_TOKEN is not configured yet!")
+        print("Set DISCORD_BOT_TOKEN environment variable or edit admin-tools/discord_bot.py.")
+        print("=" * 65)
     else:
         bot.run(BOT_TOKEN)

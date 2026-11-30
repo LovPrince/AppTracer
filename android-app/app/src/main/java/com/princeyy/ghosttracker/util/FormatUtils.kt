@@ -7,7 +7,7 @@ import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 /**
- * Utility functions for formatting durations and timestamps.
+ * Utility functions for formatting durations and timestamps in forensics reports.
  *
  * Developed by Princeyy
  */
@@ -15,6 +15,7 @@ object FormatUtils {
 
     private val DATE_FORMAT = SimpleDateFormat("MMM dd, yyyy 'at' hh:mm a", Locale.getDefault())
     private val DATE_TIME_EXACT = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
+    private val DATE_ONLY_FORMAT = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
 
     /**
      * Formats duration in milliseconds to human-readable format:
@@ -43,12 +44,16 @@ object FormatUtils {
         val now = System.currentTimeMillis()
         if (timestamp > now) return "Just now"
 
-        return DateUtils.getRelativeTimeSpanString(
-            timestamp,
-            now,
-            DateUtils.MINUTE_IN_MILLIS,
-            DateUtils.FORMAT_ABBREV_RELATIVE
-        ).toString()
+        return try {
+            DateUtils.getRelativeTimeSpanString(
+                timestamp,
+                now,
+                DateUtils.MINUTE_IN_MILLIS,
+                DateUtils.FORMAT_ABBREV_RELATIVE
+            ).toString()
+        } catch (e: Throwable) {
+            formatExactDateTime(timestamp)
+        }
     }
 
     /**
@@ -56,7 +61,11 @@ object FormatUtils {
      */
     fun formatExactDateTime(timestamp: Long): String {
         if (timestamp <= 0) return "Unknown"
-        return DATE_FORMAT.format(Date(timestamp))
+        return try {
+            DATE_FORMAT.format(Date(timestamp))
+        } catch (e: Throwable) {
+            "Unknown"
+        }
     }
 
     /**
@@ -64,6 +73,22 @@ object FormatUtils {
      */
     fun formatIsoDateTime(timestamp: Long): String {
         if (timestamp <= 0) return "N/A"
-        return DATE_TIME_EXACT.format(Date(timestamp))
+        return try {
+            DATE_TIME_EXACT.format(Date(timestamp))
+        } catch (e: Throwable) {
+            "N/A"
+        }
+    }
+
+    /**
+     * Formats timestamp into date only (e.g. "2026-11-16")
+     */
+    fun formatDateOnly(timestamp: Long): String {
+        if (timestamp <= 0) return "N/A"
+        return try {
+            DATE_ONLY_FORMAT.format(Date(timestamp))
+        } catch (e: Throwable) {
+            "N/A"
+        }
     }
 }
