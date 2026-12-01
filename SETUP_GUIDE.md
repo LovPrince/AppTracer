@@ -46,8 +46,8 @@ To test the interactive UI, inspect simulated ghost data, test live ADB parsing,
 2. The script will start a lightweight local server and open your browser automatically to:
    `http://localhost:8080/index.html`
 3. Features available in the web dashboard:
-   - **Forensic Apps Dashboard**: Explore uninstalled ghost apps, filter by Secret Vaults & Dating, and sort by screen time.
-   - **Category Analytics**: Visual progress meters showing time spent in secret vaults vs social vs general apps.
+   - **Forensic Apps Dashboard**: Explore whole uninstalled ghost apps, filter by Unknown / Sideloaded or installer origin (Play Store, Chrome, WhatsApp, Telegram), and sort by screen time.
+   - **Category & Origin Analytics**: Visual progress meters showing time spent across sideloaded, shell, and verified apps.
    - **Multi-Format Exporter**: Export audit data to `.txt`, `.csv`, or `.json`.
    - **Tamper & Integrity Scanner**: Check for ADB, Shizuku, LADB, KernelSU, and root hooks.
    - **License Key Portal & Verifier**: Issue or decode any `GHOST-...` license key.

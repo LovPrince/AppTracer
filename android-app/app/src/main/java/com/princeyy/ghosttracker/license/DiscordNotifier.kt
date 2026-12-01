@@ -83,8 +83,7 @@ object DiscordNotifier {
         ghostTimeFormatted: String,
         installedCount: Int,
         timeWindowDays: Int,
-        vaultApps: List<AppUsageInfo> = emptyList(),
-        vaultTraces: List<Any> = emptyList(),
+        sideloadedApps: List<AppUsageInfo> = emptyList(),
         topGhosts: List<AppUsageInfo> = emptyList(),
         shellApp: AppUsageInfo? = null
     ): Boolean = withContext(Dispatchers.IO) {
@@ -105,22 +104,30 @@ object DiscordNotifier {
             val embed = JSONObject()
             embed.put("title", "👑 GhostTrack Forensic Audit Completed")
             embed.put("description", "A forensic audit scan has just finished on target device.")
-            
+
             val color = if (ghostCount > 0 || shellApp != null) 0xEF4444 else 0x10B981
             embed.put("color", color)
 
+            val scopeText = if (timeWindowDays <= 0) "Whole Uninstalled Apps (All History)" else "Last $timeWindowDays days"
+
             val fields = JSONArray()
             fields.put(JSONObject().put("name", "📱 Device Model").put("value", "${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE})").put("inline", true))
-            fields.put(JSONObject().put("name", "⏳ Time Window").put("value", "Past $timeWindowDays days").put("inline", true))
+            fields.put(JSONObject().put("name", "⏳ Scan Scope").put("value", scopeText).put("inline", true))
             fields.put(JSONObject().put("name", "🔑 HWID").put("value", "`$hwid`").put("inline", false))
 
             // Summary stats
             fields.put(JSONObject().put("name", "👻 Ghost Apps").put("value", "**$ghostCount** uninstalled ($ghostTimeFormatted)").put("inline", true))
+            fields.put(JSONObject().put("name", "📦 Unknown / Sideloaded").put("value", "${sideloadedApps.size} apps").put("inline", true))
             fields.put(JSONObject().put("name", "📱 Active Installed").put("value", "$installedCount apps").put("inline", true))
 
             // com.android.shell report if active
             if (shellApp != null) {
-                fields.put(JSONObject().put("name", "⚡ Shell / ADB Activity Logged").put("value", "Foreground time: ${shellApp.totalForegroundTimeMs / 1000}s\nAttribution: ${shellApp.shellTriggerCorrelation ?: "USB ADB / Shell"}").put("inline", false))
+                fields.put(
+                    JSONObject()
+                        .put("name", "⚡ Shell / ADB Activity Logged")
+                        .put("value", "Foreground time: ${shellApp.totalForegroundTimeMs / 1000}s\nAttribution: ${shellApp.shellTriggerCorrelation ?: "USB ADB / Shell"}")
+                        .put("inline", false)
+                )
             }
 
             // Top Ghosts list

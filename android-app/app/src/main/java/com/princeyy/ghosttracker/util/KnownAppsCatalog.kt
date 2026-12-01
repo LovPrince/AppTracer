@@ -1,6 +1,7 @@
 package com.princeyy.ghosttracker.util
 
 import com.princeyy.ghosttracker.model.AppCategory
+import com.princeyy.ghosttracker.model.InstallerOrigin
 import java.util.Locale
 
 /**
@@ -10,6 +11,12 @@ import java.util.Locale
  * Developed by Princeyy
  */
 object KnownAppsCatalog {
+
+    data class InstallerResolution(
+        val origin: InstallerOrigin,
+        val label: String,
+        val isSideloadedOrUnknown: Boolean
+    )
 
     private val KNOWN_PACKAGES = mapOf(
         // === ANDROID SYSTEM SHELL & ADB ===
@@ -99,23 +106,152 @@ object KnownAppsCatalog {
     }
 
     /**
-     * Resolves the installer source label from the installer package ID.
+     * Backward-compatible Pair helper.
      */
     fun resolveInstallerSource(installerPackage: String?): Pair<String, Boolean> {
-        return when (installerPackage) {
-            "com.android.vending" -> Pair("Google Play Store", false)
-            "com.sec.android.app.samsungapps" -> Pair("Samsung Galaxy Store", false)
-            "com.huawei.appmarket" -> Pair("Huawei AppGallery", false)
-            "com.xiaomi.mipicks" -> Pair("Xiaomi GetApps", false)
-            "com.amazon.venezia" -> Pair("Amazon Appstore", false)
-            "com.android.chrome" -> Pair("⚠️ Sideloaded via Chrome Browser", true)
-            "org.mozilla.firefox" -> Pair("⚠️ Sideloaded via Firefox", true)
-            "com.whatsapp" -> Pair("⚠️ Sideloaded via WhatsApp APK", true)
-            "org.telegram.messenger" -> Pair("⚠️ Sideloaded via Telegram APK", true)
+        val res = resolveInstallerOrigin(
+            installerPackage = installerPackage,
+            packageName = "",
+            isSystemApp = false,
+            isInstalled = true
+        )
+        return Pair(res.label, res.isSideloadedOrUnknown)
+    }
+
+    /**
+     * Resolves granular installer origin (Play Store vs Chrome sideload vs WhatsApp APK vs
+     * Telegram APK vs Package/File installer vs OEM store vs Unknown/Deleted Unknown).
+     */
+    fun resolveInstallerOrigin(
+        installerPackage: String?,
+        packageName: String = "",
+        isSystemApp: Boolean = false,
+        isInstalled: Boolean = true
+    ): InstallerResolution {
+        if (packageName == "com.android.shell") {
+            return InstallerResolution(
+                origin = InstallerOrigin.SYSTEM_SHELL,
+                label = "⚡ Built-in System Binary (UID 2000 / ADB)",
+                isSideloadedOrUnknown = false
+            )
+        }
+
+        val cleanInstaller = installerPackage?.trim()?.takeIf { it.isNotEmpty() }
+
+        return when (cleanInstaller) {
+            "com.android.vending" -> InstallerResolution(
+                origin = InstallerOrigin.PLAY_STORE,
+                label = "🛡️ Google Play Store",
+                isSideloadedOrUnknown = false
+            )
+            "com.sec.android.app.samsungapps" -> InstallerResolution(
+                origin = InstallerOrigin.OEM_STORE,
+                label = "🏪 Samsung Galaxy Store",
+                isSideloadedOrUnknown = false
+            )
+            "com.huawei.appmarket" -> InstallerResolution(
+                origin = InstallerOrigin.OEM_STORE,
+                label = "🏪 Huawei AppGallery",
+                isSideloadedOrUnknown = false
+            )
+            "com.xiaomi.mipicks", "com.xiaomi.market" -> InstallerResolution(
+                origin = InstallerOrigin.OEM_STORE,
+                label = "🏪 Xiaomi GetApps",
+                isSideloadedOrUnknown = false
+            )
+            "com.heytap.market", "com.oppo.market", "com.realme.market" -> InstallerResolution(
+                origin = InstallerOrigin.OEM_STORE,
+                label = "🏪 Oppo / Realme App Market",
+                isSideloadedOrUnknown = false
+            )
+            "com.vivo.appstore" -> InstallerResolution(
+                origin = InstallerOrigin.OEM_STORE,
+                label = "🏪 Vivo V-Appstore",
+                isSideloadedOrUnknown = false
+            )
+            "com.amazon.venezia" -> InstallerResolution(
+                origin = InstallerOrigin.OEM_STORE,
+                label = "🏪 Amazon Appstore",
+                isSideloadedOrUnknown = false
+            )
+            "com.android.chrome",
+            "com.chrome.beta",
+            "com.chrome.dev",
+            "com.chrome.canary" -> InstallerResolution(
+                origin = InstallerOrigin.CHROME_SIDELOAD,
+                label = "🌐 Sideloaded via Chrome Browser",
+                isSideloadedOrUnknown = true
+            )
+            "org.mozilla.firefox",
+            "com.sec.android.app.sbrowser",
+            "com.opera.browser",
+            "com.opera.mini.native",
+            "com.brave.browser",
+            "com.microsoft.emmx",
+            "com.UCMobile.intl",
+            "com.duckduckgo.mobile.android",
+            "com.android.browser" -> InstallerResolution(
+                origin = InstallerOrigin.CHROME_SIDELOAD,
+                label = "🌐 Sideloaded via Browser (${resolveAppName(cleanInstaller)})",
+                isSideloadedOrUnknown = true
+            )
+            "com.whatsapp", "com.whatsapp.w4b" -> InstallerResolution(
+                origin = InstallerOrigin.WHATSAPP_SIDELOAD,
+                label = "💬 Sideloaded via WhatsApp APK",
+                isSideloadedOrUnknown = true
+            )
+            "org.telegram.messenger",
+            "org.telegram.messenger.web",
+            "org.thunderdog.challegram" -> InstallerResolution(
+                origin = InstallerOrigin.TELEGRAM_SIDELOAD,
+                label = "✈️ Sideloaded via Telegram APK",
+                isSideloadedOrUnknown = true
+            )
             "com.google.android.packageinstaller",
-            "com.android.packageinstaller" -> Pair("⚠️ Sideloaded via Package Installer", true)
-            null, "" -> Pair("⚠️ Sideloaded / Direct APK Installation", true)
-            else -> Pair("⚠️ Sideloaded via $installerPackage", true)
+            "com.android.packageinstaller",
+            "com.miui.packageinstaller",
+            "com.samsung.android.packageinstaller",
+            "com.oplus.appdetail",
+            "com.coloros.appdetail",
+            "com.google.android.apps.nbu.files",
+            "com.sec.android.app.myfiles",
+            "com.mi.android.globalFileexplorer",
+            "bin.mt.plus",
+            "ru.zdevs.zarchiver",
+            "com.estrongs.android.pop" -> InstallerResolution(
+                origin = InstallerOrigin.PACKAGE_INSTALLER,
+                label = "📦 Sideloaded via Package / File Installer",
+                isSideloadedOrUnknown = true
+            )
+            "com.android.shell" -> InstallerResolution(
+                origin = InstallerOrigin.PACKAGE_INSTALLER,
+                label = "⚡ Sideloaded via ADB (adb install)",
+                isSideloadedOrUnknown = true
+            )
+            null -> {
+                when {
+                    isInstalled && isSystemApp -> InstallerResolution(
+                        origin = InstallerOrigin.SYSTEM_PRELOAD,
+                        label = "⚙️ System / Preinstalled App",
+                        isSideloadedOrUnknown = false
+                    )
+                    !isInstalled -> InstallerResolution(
+                        origin = InstallerOrigin.UNKNOWN_ORIGIN,
+                        label = "❓ Unknown Source (Deleted App)",
+                        isSideloadedOrUnknown = true
+                    )
+                    else -> InstallerResolution(
+                        origin = InstallerOrigin.UNKNOWN_ORIGIN,
+                        label = "❓ Unknown Source / Direct APK",
+                        isSideloadedOrUnknown = true
+                    )
+                }
+            }
+            else -> InstallerResolution(
+                origin = InstallerOrigin.PACKAGE_INSTALLER,
+                label = "📦 Sideloaded via ${resolveAppName(cleanInstaller)} ($cleanInstaller)",
+                isSideloadedOrUnknown = true
+            )
         }
     }
 
@@ -138,12 +274,13 @@ object KnownAppsCatalog {
             lower.contains("lsposed") ||
             lower.contains("xposed") ||
             lower.contains("luckypatch") ||
-            lower.contains("sdmse")
+            lower.contains("sdmse") ||
+            lower.contains("ladb")
         ) {
             return AppCategory.TAMPER_TOOL
         }
 
-        // 3. Sideloaded APKs
+        // 3. Sideloaded / Unknown APKs
         if (isSideloaded || lower.contains("gbwhatsapp") || lower.contains("plus") || lower.contains("mod")) {
             return AppCategory.SIDELOADED_APK
         }

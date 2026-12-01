@@ -13,11 +13,13 @@ import androidx.recyclerview.widget.RecyclerView
 import com.princeyy.ghosttracker.R
 import com.princeyy.ghosttracker.model.AppCategory
 import com.princeyy.ghosttracker.model.AppUsageInfo
+import com.princeyy.ghosttracker.model.InstallerOrigin
 import com.princeyy.ghosttracker.util.FormatUtils
 
 /**
- * RecyclerView Adapter displaying detected Uninstalled & Installed apps,
- * Installer Sources (Play Store vs Sideloaded), and Background processes.
+ * RecyclerView Adapter displaying Whole Uninstalled Apps, Unknown/Sideloaded APKs
+ * (including BOTH installed and deleted unknown apps), Installer Origin categorizer,
+ * and active Background Running Packages.
  *
  * Designed and engineered by Princeyy.
  */
@@ -31,6 +33,7 @@ class AppAdapter(
     private var currentSort = SortOption.DEFAULT
     private var lastQuery = ""
     private var lastFilterMode = FilterMode.UNINSTALLED_ONLY
+    private var lastOriginFilter: InstallerOrigin? = null
 
     fun setData(items: List<AppUsageInfo>) {
         allItems.clear()
@@ -38,9 +41,10 @@ class AppAdapter(
         applyCurrentFilterAndSort()
     }
 
-    fun filter(query: String, filterMode: FilterMode) {
+    fun filter(query: String, filterMode: FilterMode, originFilter: InstallerOrigin? = lastOriginFilter) {
         lastQuery = query
         lastFilterMode = filterMode
+        lastOriginFilter = originFilter
         applyCurrentFilterAndSort()
     }
 
@@ -58,32 +62,40 @@ class AppAdapter(
                 true
             } else {
                 item.appName.lowercase().contains(lowerQuery) ||
-                item.packageName.lowercase().contains(lowerQuery) ||
-                item.installerSourceLabel.lowercase().contains(lowerQuery) ||
-                item.category.title.lowercase().contains(lowerQuery) ||
-                (lowerQuery == "ghost" && !item.isInstalled) ||
-                (lowerQuery == "sideload" && item.category == AppCategory.SIDELOADED_APK) ||
-                (lowerQuery == "shell" && item.packageName == "com.android.shell") ||
-                (lowerQuery == "background" && item.isCurrentlyRunningBackground) ||
-                (lowerQuery == "root" && item.category == AppCategory.TAMPER_TOOL)
+                    item.packageName.lowercase().contains(lowerQuery) ||
+                    item.installerSourceLabel.lowercase().contains(lowerQuery) ||
+                    item.installerOrigin.displayName.lowercase().contains(lowerQuery) ||
+                    item.category.title.lowercase().contains(lowerQuery) ||
+                    (lowerQuery == "ghost" && !item.isInstalled) ||
+                    (lowerQuery == "unknown" && item.installerOrigin.isSideloadedOrUnknown) ||
+                    (lowerQuery == "sideload" && item.installerOrigin.isSideloadedOrUnknown) ||
+                    (lowerQuery == "chrome" && item.installerOrigin == InstallerOrigin.CHROME_SIDELOAD) ||
+                    (lowerQuery == "whatsapp" && item.installerOrigin == InstallerOrigin.WHATSAPP_SIDELOAD) ||
+                    (lowerQuery == "play" && item.installerOrigin == InstallerOrigin.PLAY_STORE) ||
+                    (lowerQuery == "shell" && item.packageName == "com.android.shell") ||
+                    (lowerQuery == "background" && item.isCurrentlyRunningBackground) ||
+                    (lowerQuery == "root" && item.category == AppCategory.TAMPER_TOOL)
             }
 
             val matchesFilter = when (lastFilterMode) {
                 FilterMode.UNINSTALLED_ONLY -> !item.isInstalled
-                FilterMode.SIDELOADED_ONLY -> item.category == AppCategory.SIDELOADED_APK
+                FilterMode.UNKNOWN_OR_SIDELOADED ->
+                    item.installerOrigin.isSideloadedOrUnknown || item.category == AppCategory.SIDELOADED_APK
                 FilterMode.BACKGROUND_ACTIVE -> item.isCurrentlyRunningBackground
                 FilterMode.INSTALLED_ONLY -> item.isInstalled
                 FilterMode.ALL -> true
             }
 
-            matchesQuery && matchesFilter
+            val matchesOrigin = lastOriginFilter == null || item.installerOrigin == lastOriginFilter
+
+            matchesQuery && matchesFilter && matchesOrigin
         }
 
         val sorted = when (currentSort) {
             SortOption.DEFAULT -> filtered.sortedWith(
                 compareByDescending<AppUsageInfo> { !it.isInstalled }
                     .thenByDescending { it.category == AppCategory.SYSTEM_SHELL }
-                    .thenByDescending { it.category == AppCategory.SIDELOADED_APK }
+                    .thenByDescending { it.installerOrigin.isSideloadedOrUnknown }
                     .thenByDescending { it.lastTimeUsed }
             )
             SortOption.SCREEN_TIME_DESC -> filtered.sortedByDescending { it.totalForegroundTimeMs }
@@ -136,25 +148,44 @@ class AppAdapter(
 
             tvFirstUsed.text = FormatUtils.formatExactDateTime(item.firstTimeStamp)
 
-            // Category badge
-            if (item.category != AppCategory.GENERAL) {
-                tvCategoryBadge.text = item.category.badge
-                tvCategoryBadge.setTextColor(Color.parseColor(item.category.colorHex))
-                tvCategoryBadge.visibility = View.VISIBLE
-            } else {
-                tvCategoryBadge.visibility = View.GONE
+            // Category / Origin badge
+            when {
+                item.category != AppCategory.GENERAL -> {
+                    tvCategoryBadge.text = item.category.badge
+                    tvCategoryBadge.setTextColor(Color.parseColor(item.category.colorHex))
+                    tvCategoryBadge.visibility = View.VISIBLE
+                }
+                item.installerOrigin == InstallerOrigin.PLAY_STORE -> {
+                    tvCategoryBadge.text = "🛡️ PLAY STORE"
+                    tvCategoryBadge.setTextColor(Color.parseColor("#10B981"))
+                    tvCategoryBadge.visibility = View.VISIBLE
+                }
+                else -> {
+                    tvCategoryBadge.visibility = View.GONE
+                }
             }
 
-            // Installer origin
+            // Installer origin label & color
             tvInstallerSource.text = item.installerSourceLabel
-            if (item.category == AppCategory.SIDELOADED_APK || item.installerSourceLabel.startsWith("⚠️")) {
-                tvInstallerSource.setTextColor(Color.parseColor("#F59E0B")) // Warning amber
-            } else {
-                tvInstallerSource.setTextColor(Color.parseColor("#10B981")) // Verified green
+            val installerColor = when (item.installerOrigin) {
+                InstallerOrigin.PLAY_STORE, InstallerOrigin.OEM_STORE -> "#10B981"
+                InstallerOrigin.CHROME_SIDELOAD,
+                InstallerOrigin.WHATSAPP_SIDELOAD,
+                InstallerOrigin.TELEGRAM_SIDELOAD,
+                InstallerOrigin.PACKAGE_INSTALLER,
+                InstallerOrigin.UNKNOWN_ORIGIN -> "#F59E0B"
+                InstallerOrigin.SYSTEM_SHELL -> "#EF4444"
+                InstallerOrigin.SYSTEM_PRELOAD -> "#9CA3AF"
             }
+            tvInstallerSource.setTextColor(Color.parseColor(installerColor))
 
             // Background process badge
             if (item.isCurrentlyRunningBackground) {
+                tvBackgroundBadge.text = if (item.backgroundDetail?.contains("Foreground Service") == true) {
+                    "🔄 ACTIVE BG SVC"
+                } else {
+                    "🔄 RUNNING IN BG"
+                }
                 tvBackgroundBadge.visibility = View.VISIBLE
             } else {
                 tvBackgroundBadge.visibility = View.GONE
@@ -174,7 +205,6 @@ class AppAdapter(
                     setupInitialAvatar(item.appName)
                 }
             } else {
-                // UNINSTALLED GHOST APP
                 tvStatusBadge.text = "👻 UNINSTALLED"
                 tvStatusBadge.setBackgroundResource(R.drawable.bg_badge_uninstalled)
                 tvStatusBadge.setTextColor(ContextCompat.getColor(context, R.color.ghost_red_light))
@@ -203,7 +233,7 @@ class AppAdapter(
 
     enum class FilterMode {
         UNINSTALLED_ONLY,
-        SIDELOADED_ONLY,
+        UNKNOWN_OR_SIDELOADED,
         BACKGROUND_ACTIVE,
         INSTALLED_ONLY,
         ALL

@@ -112,8 +112,12 @@ class TamperDetectionActivity : AppCompatActivity() {
 
         if (report.logGapResult.suspicious) {
             binding.tvLogGapExplain.text = "⚠️ ${report.logGapResult.description}"
-            binding.tvLogGapExplain.isVisible = true
+            binding.tvLogGapExplain.setTextColor(ContextCompat.getColor(this, R.color.ghost_red_light))
+        } else {
+            binding.tvLogGapExplain.text = "ℹ️ ${report.logGapResult.description}"
+            binding.tvLogGapExplain.setTextColor(ContextCompat.getColor(this, R.color.text_secondary))
         }
+        binding.tvLogGapExplain.isVisible = report.logGapResult.description.isNotBlank()
 
         // 3. Bootloader / OEM Unlock Check
         val bl = report.bootloaderResult
@@ -144,7 +148,9 @@ class TamperDetectionActivity : AppCompatActivity() {
 
         // 4. SELinux & Dangerous Props
         binding.tvSelinuxStatus.text = report.selinuxStatus
-        if (report.selinuxStatus.contains("PERMISSIVE", ignoreCase = true)) {
+        if (report.selinuxStatus.contains("PERMISSIVE", ignoreCase = true) ||
+            report.selinuxStatus.contains("DISABLED", ignoreCase = true)
+        ) {
             binding.tvSelinuxStatus.setTextColor(ContextCompat.getColor(this, R.color.ghost_red))
         } else {
             binding.tvSelinuxStatus.setTextColor(ContextCompat.getColor(this, R.color.active_green))

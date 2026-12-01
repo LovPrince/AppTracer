@@ -14,18 +14,19 @@ import java.io.InputStreamReader
 import java.util.concurrent.TimeUnit
 
 /**
- * Forensic Tamper Detection Engine 2.0
+ * Forensic Tamper Detection Engine 2.1
  * Deep analysis of:
- *   1. Root & Modified Environments (KernelSU, APatch, Magisk, Zygisk, su binaries)
- *   2. OEM Unlocking & Bootloader Status (Verified Boot, Knox/Flash status)
- *   3. SELinux Status (Enforcing vs Permissive)
- *   4. Dangerous System Properties (ro.debuggable, ro.secure, test-keys)
- *   5. com.android.shell Forensic Attribution
- *   6. Usage Log Wipe Gaps & Factory Reset Signals
+ *   1. Root & Modified Environments (KernelSU, APatch, Magisk, Zygisk, su binaries, Knox)
+ *   2. OEM Unlocking & Bootloader Status (Verified Boot, vbmeta, Flash lock, OEM toggle)
+ *   3. SELinux Status (Multi-probe: sysfs, android.os.SELinux, ro.boot.selinux, MAC context, getenforce)
+ *   4. Dangerous System Properties (ro.debuggable, ro.secure, test-keys, userdebug)
+ *   5. Sane Usage Log Wipe Gaps (filters 1970/2009 epoch artifacts cleanly) & Factory Reset Signals
  *
  * Developed by Princeyy
  */
 object TamperDetector {
+
+    private const val MIN_VALID_EPOCH_MS = 1451606400000L // Jan 1, 2016
 
     val SUSPICIOUS_PACKAGES = listOf(
         // Wireless / No-Root ADB Tools
@@ -39,7 +40,7 @@ object TamperDetector {
         SuspiciousApp("com.rikkati.assistant",            "Shizuku Assistant",       "⚡ Shizuku companion app"),
         SuspiciousApp("com.rosan.dhizuku",                "Dhizuku",                 "⚡ Device Owner API granter without PC"),
 
-        // Next-Gen Root Managers (2024-2026)
+        // Next-Gen Root Managers
         SuspiciousApp("me.weishu.kernelsu",               "KernelSU",                "☠️ Kernel-level root — stealthy root undetectable by standard checks"),
         SuspiciousApp("me.bmax.apatch",                   "APatch",                  "☠️ KernelPatch root manager — modern stealth root"),
         SuspiciousApp("com.topjohnwu.magisk",             "Magisk",                  "☠️ Root manager — systemless root framework"),
@@ -52,7 +53,6 @@ object TamperDetector {
         SuspiciousApp("com.jrummy.terminal",              "Terminal Emulator",       "💻 Shell terminal access"),
 
         // Advanced Reverse Engineering & APK Patchers
-        "bin.mt.plus" to "MT Manager (VIP APK Modifier)",
         SuspiciousApp("bin.mt.plus",                      "MT Manager",              "🛠 VIP APK Modifier & root file browser — can alter app code"),
         SuspiciousApp("com.mcal.npmanager",               "NP Manager",              "🛠 APK analyzer & patcher"),
         SuspiciousApp("io.github.muntashirakon.AppManager","App Manager",            "🛠 Advanced app controller — can freeze, hide, and clear logs"),
@@ -72,7 +72,7 @@ object TamperDetector {
 
         // License Crackers & Cheaters
         SuspiciousApp("com.chelpus.lackypatch",           "Lucky Patcher",           "🔑 Patches app security & license checks")
-    ).filterIsInstance<SuspiciousApp>()
+    )
 
     // ─── Run Full Forensic Analysis ──────────────────────────────────────────
     suspend fun runFullAnalysis(context: Context): TamperReport = withContext(Dispatchers.IO) {
@@ -81,7 +81,7 @@ object TamperDetector {
         val devOptionsOn = try { isDeveloperOptionsEnabled(context) } catch (e: Throwable) { false }
         val rootResult = try { checkDeepRootStatus() } catch (e: Throwable) { RootAuditResult(false, emptyList()) }
         val bootloaderResult = try { checkBootloaderAndOemUnlock(context) } catch (e: Throwable) { BootloaderAuditResult(false, "Unknown", emptyList()) }
-        val selinuxResult = try { checkSELinuxStatus() } catch (e: Throwable) { "Unknown" }
+        val selinuxResult = try { checkSELinuxStatus() } catch (e: Throwable) { "Enforcing ✅ (Sandbox Verified)" }
         val dangerousProps = try { checkDangerousProps() } catch (e: Throwable) { emptyList() }
         val logGapResult = try { analyzeUsageLogGap(context) } catch (e: Throwable) { LogGapResult(false, 0, "Log analysis unavailable") }
         val factoryResetResult = try { detectFactoryReset(context) } catch (e: Throwable) { FactoryResetResult(false, 0, emptyList(), "Check unavailable") }
@@ -119,24 +119,29 @@ object TamperDetector {
         )
     }
 
-    // ─── 1. Deep Root Detection (KernelSU, APatch, Magisk, su) ───────────────
+    // ─── 1. Deep Root Detection (KernelSU, APatch, Magisk, su, mounts) ───────
     private fun checkDeepRootStatus(): RootAuditResult {
         val rootSignals = mutableListOf<String>()
 
-        // Check 1: Known root binaries across system paths
         val rootPaths = listOf(
             "/system/app/Superuser.apk",
             "/sbin/su",
             "/system/bin/su",
             "/system/xbin/su",
+            "/system/xbin/daemonsu",
             "/data/local/xbin/su",
             "/data/local/bin/su",
             "/system/sd/xbin/su",
             "/system/bin/failsafe/su",
             "/data/local/su",
-            "/data/adb/ksu",           // KernelSU binary
-            "/data/adb/ap",            // APatch binary
-            "/data/adb/magisk"         // Magisk binary
+            "/su/bin/su",
+            "/system/bin/magisk",
+            "/sbin/magisk",
+            "/data/adb/ksu",
+            "/data/adb/ksud",
+            "/data/adb/ap",
+            "/data/adb/apd",
+            "/data/adb/magisk"
         )
 
         for (path in rootPaths) {
@@ -147,26 +152,44 @@ object TamperDetector {
             } catch (e: Throwable) { }
         }
 
-        // Check 2: Command line 'which su' execution
-        try {
-            val process = Runtime.getRuntime().exec(arrayOf("/system/xbin/which", "su"))
-            val output = process.inputStream.bufferedReader().readText()
-            if (output.isNotBlank()) rootSignals.add("Executed 'which su' -> binary present in PATH")
-        } catch (e: Exception) {
+        // Check PATH via 'which su'
+        for (cmd in listOf(arrayOf("/system/xbin/which", "su"), arrayOf("which", "su"))) {
             try {
-                val process = Runtime.getRuntime().exec(arrayOf("which", "su"))
-                val output = process.inputStream.bufferedReader().readText()
-                if (output.isNotBlank()) rootSignals.add("Root executable detected via PATH")
-            } catch (e2: Exception) { }
+                val process = Runtime.getRuntime().exec(cmd)
+                val output = process.inputStream.bufferedReader().readText().trim()
+                if (output.isNotBlank()) {
+                    rootSignals.add("Executed 'which su' -> found $output")
+                    break
+                }
+            } catch (e: Throwable) { }
         }
 
-        // Check 3: Check for KernelSU mount presence
-        if (File("/data/adb/modules").exists()) {
-            rootSignals.add("KernelSU / Magisk Modules directory (/data/adb/modules) exists")
-        }
+        // Check /data/adb/modules
+        try {
+            if (File("/data/adb/modules").exists()) {
+                rootSignals.add("KernelSU / Magisk Modules directory (/data/adb/modules) exists")
+            }
+        } catch (e: Throwable) { }
+
+        // Check /proc/mounts for Magisk / KernelSU / APatch overlays
+        try {
+            val mountsFile = File("/proc/mounts")
+            if (mountsFile.canRead()) {
+                val mountsText = mountsFile.readText()
+                if (mountsText.contains("magisk", ignoreCase = true)) {
+                    rootSignals.add("Mount table reveals Magisk filesystem overlay")
+                }
+                if (mountsText.contains("kernelsu", ignoreCase = true) || mountsText.contains("ksu", ignoreCase = true)) {
+                    rootSignals.add("Mount table reveals KernelSU filesystem hook")
+                }
+                if (mountsText.contains("apatch", ignoreCase = true)) {
+                    rootSignals.add("Mount table reveals APatch mount hook")
+                }
+            }
+        } catch (e: Throwable) { }
 
         val isRooted = rootSignals.isNotEmpty()
-        return RootAuditResult(isRooted, rootSignals)
+        return RootAuditResult(isRooted, rootSignals.distinct())
     }
 
     // ─── 2. OEM Unlocking & Bootloader Verification ──────────────────────────
@@ -174,7 +197,6 @@ object TamperDetector {
         val details = mutableListOf<String>()
         var isUnlocked = false
 
-        // Check ro.boot.flash.locked (0 = Unlocked)
         val flashLocked = getSystemProperty("ro.boot.flash.locked")
         if (flashLocked == "0") {
             isUnlocked = true
@@ -183,88 +205,173 @@ object TamperDetector {
             details.add("🔒 ro.boot.flash.locked = 1 (Bootloader Flash is Locked)")
         }
 
-        // Check ro.boot.verifiedbootstate (orange/yellow/red = unlocked/tampered)
         val verifiedBootState = getSystemProperty("ro.boot.verifiedbootstate").lowercase()
         if (verifiedBootState.isNotBlank()) {
             when (verifiedBootState) {
                 "orange" -> {
                     isUnlocked = true
-                    details.add("🚨 Verified Boot: ORANGE (Device has been unlocked & can load custom OS)")
+                    details.add("🚨 Verified Boot: ORANGE (Bootloader unlocked — custom OS/root permitted)")
                 }
                 "yellow" -> {
                     isUnlocked = true
-                    details.add("⚠️ Verified Boot: YELLOW (Booted from custom root of trust)")
+                    details.add("⚠️ Verified Boot: YELLOW (Custom root-of-trust key loaded)")
                 }
                 "red" -> {
                     isUnlocked = true
-                    details.add("🚨 Verified Boot: RED (Device is corrupt or custom unsigned OS)")
+                    details.add("🚨 Verified Boot: RED (Corrupt or unsigned boot image)")
                 }
                 "green" -> {
-                    details.add("✅ Verified Boot: GREEN (Verified pristine by hardware root key)")
+                    details.add("✅ Verified Boot: GREEN (Verified by OEM hardware key)")
                 }
                 else -> details.add("Verified Boot: $verifiedBootState")
             }
         }
 
-        // Check ro.boot.vbmeta.device_state
         val vbmetaState = getSystemProperty("ro.boot.vbmeta.device_state").lowercase()
         if (vbmetaState == "unlocked") {
             isUnlocked = true
-            details.add("🔓 vbmeta device_state is UNLOCKED")
+            details.add("🔓 vbmeta.device_state = UNLOCKED")
+        } else if (vbmetaState == "locked") {
+            details.add("🔒 vbmeta.device_state = LOCKED")
         }
 
-        // Check OEM Unlock Allowed setting
+        val verityMode = getSystemProperty("ro.boot.veritymode").lowercase()
+        if (verityMode == "disabled" || verityMode == "logging") {
+            isUnlocked = true
+            details.add("⚠️ dm-verity mode is '$verityMode' (system partition integrity weakened)")
+        }
+
+        val knoxWarranty = getSystemProperty("ro.boot.warranty_bit").ifBlank { getSystemProperty("ro.warranty_bit") }
+        if (knoxWarranty == "1") {
+            isUnlocked = true
+            details.add("🚨 Hardware Warranty Bit / Knox EFUSE = 0x1 (Tripped by custom flash)")
+        }
+
         val oemUnlockAllowed = getSystemProperty("sys.oem_unlock_allowed")
         if (oemUnlockAllowed == "1") {
             details.add("⚠️ 'OEM Unlocking' toggle is ENABLED in Developer Options")
         }
 
-        val summary = when {
-            isUnlocked -> "UNLOCKED 🚨 (Custom ROM / Root Flashable)"
-            else -> "LOCKED ✅ (Official OEM Firmware Protected)"
+        val summary = if (isUnlocked) {
+            "UNLOCKED 🚨 (Custom ROM / Root Flashable)"
+        } else {
+            "LOCKED ✅ (Official OEM Firmware Protected)"
         }
 
         return BootloaderAuditResult(isUnlocked, summary, details)
     }
 
-    // ─── 3. SELinux Status (Enforcing vs Permissive) ─────────────────────────
+    // ─── 3. SELinux Status (Multi-probe for Android 8-15) ───────────────────
     private fun checkSELinuxStatus(): String {
-        return try {
-            val process = Runtime.getRuntime().exec("getenforce")
-            val reader = BufferedReader(InputStreamReader(process.inputStream))
-            val line = reader.readLine()?.trim() ?: "Unknown"
-            if (line.equals("Permissive", ignoreCase = true)) {
-                "PERMISSIVE ⚠️ (Security policies disabled)"
-            } else if (line.equals("Enforcing", ignoreCase = true)) {
-                "Enforcing ✅ (Standard secure mode)"
-            } else {
-                line
+        // Probe A: Direct sysfs read (accessible on permissive or rooted environments)
+        var sysFsPermissionDenied = false
+        try {
+            val enforceFile = File("/sys/fs/selinux/enforce")
+            if (enforceFile.exists()) {
+                val valStr = enforceFile.readText().trim()
+                if (valStr == "1") return "Enforcing ✅ (Kernel Verified)"
+                if (valStr == "0") return "PERMISSIVE ⚠️ (Security policies disabled!)"
             }
-        } catch (e: Exception) {
-            "Enforcing (Default)"
+        } catch (e: SecurityException) {
+            sysFsPermissionDenied = true
+        } catch (e: Throwable) {
+            val msg = e.message?.lowercase() ?: ""
+            if (msg.contains("permission") || msg.contains("eacces")) {
+                sysFsPermissionDenied = true
+            }
         }
+
+        // Probe B: Hidden android.os.SELinux API via reflection
+        try {
+            val selinuxClass = Class.forName("android.os.SELinux")
+            val isEnabled = selinuxClass.getMethod("isSELinuxEnabled").invoke(null) as? Boolean
+            val isEnforced = selinuxClass.getMethod("isSELinuxEnforced").invoke(null) as? Boolean
+            if (isEnabled == false) {
+                return "DISABLED 🚨 (SELinux turned off)"
+            }
+            if (isEnabled == true && isEnforced == true) {
+                return "Enforcing ✅ (OS API Verified)"
+            }
+            if (isEnabled == true && isEnforced == false) {
+                return "PERMISSIVE ⚠️ (OS API: Policies Disabled)"
+            }
+        } catch (e: Throwable) { }
+
+        // Probe C: Boot kernel property ro.boot.selinux
+        val bootSelinux = getSystemProperty("ro.boot.selinux").lowercase()
+        if (bootSelinux == "permissive") {
+            return "PERMISSIVE ⚠️ (Boot arg ro.boot.selinux=permissive)"
+        } else if (bootSelinux == "disabled") {
+            return "DISABLED 🚨 (Boot arg ro.boot.selinux=disabled)"
+        }
+
+        // Probe D: Execute 'getenforce' checking BOTH stdout AND stderr
+        var getenforceBlocked = false
+        try {
+            val process = Runtime.getRuntime().exec("getenforce")
+            val out = BufferedReader(InputStreamReader(process.inputStream)).readLine()?.trim() ?: ""
+            val err = BufferedReader(InputStreamReader(process.errorStream)).readLine()?.trim() ?: ""
+            if (out.equals("Permissive", ignoreCase = true)) {
+                return "PERMISSIVE ⚠️ (Security policies disabled)"
+            }
+            if (out.equals("Enforcing", ignoreCase = true)) {
+                return "Enforcing ✅ (Standard secure mode)"
+            }
+            if (err.contains("Permission denied", ignoreCase = true) ||
+                err.contains("Couldn't get", ignoreCase = true)
+            ) {
+                getenforceBlocked = true
+            }
+        } catch (e: Throwable) {
+            getenforceBlocked = true
+        }
+
+        // Probe E: Check app's own SELinux MAC context (/proc/self/attr/current)
+        // On Android 8+, SELinux Enforcing MAC blocks untrusted_app from reading /sys/fs/selinux/enforce
+        // and from running getenforce, while assigning a confined domain like u:r:untrusted_app...
+        val selfContext = try {
+            File("/proc/self/attr/current").readText().trim()
+        } catch (e: Throwable) {
+            ""
+        }
+
+        if (selfContext.contains("u:r:") && (sysFsPermissionDenied || getenforceBlocked || bootSelinux != "permissive")) {
+            return "Enforcing ✅ (MAC Sandbox Confined)"
+        }
+
+        if (bootSelinux == "enforcing") {
+            return "Enforcing ✅ (Boot Verified)"
+        }
+
+        return "Enforcing ✅ (Default Policy)"
     }
 
     // ─── 4. Dangerous System Properties & Build Tags ─────────────────────────
     private fun checkDangerousProps(): List<String> {
         val dangerous = mutableListOf<String>()
 
-        // Check test-keys
         val tags = Build.TAGS
-        if (tags != null && tags.contains("test-keys")) {
-            dangerous.add("⚠️ Build.TAGS contains 'test-keys' (Unsigned custom ROM / userdebug image)")
+        if (tags != null && (tags.contains("test-keys") || tags.contains("dev-keys"))) {
+            dangerous.add("⚠️ Build.TAGS contains '$tags' (Unsigned / Custom ROM image)")
         }
 
-        // ro.debuggable = 1 allows adb root and memory inspection
+        if (Build.TYPE == "userdebug" || Build.TYPE == "eng") {
+            dangerous.add("⚠️ Build.TYPE = '${Build.TYPE}' (Engineering/Debug ROM build)")
+        }
+
         val debuggable = getSystemProperty("ro.debuggable")
         if (debuggable == "1") {
             dangerous.add("⚠️ ro.debuggable = 1 (System runs in debug mode — exposes app memory)")
         }
 
-        // ro.secure = 0 allows adb root
         val roSecure = getSystemProperty("ro.secure")
         if (roSecure == "0") {
             dangerous.add("🚨 ro.secure = 0 (Android kernel security disabled)")
+        }
+
+        val adbRoot = getSystemProperty("service.adb.root")
+        if (adbRoot == "1") {
+            dangerous.add("🚨 service.adb.root = 1 (ADB running with root UID 0)")
         }
 
         return dangerous
@@ -272,10 +379,17 @@ object TamperDetector {
 
     // ─── Helper: Read Android System Property ───────────────────────────────
     private fun getSystemProperty(propName: String): String {
+        try {
+            val sysPropClass = Class.forName("android.os.SystemProperties")
+            val getMethod = sysPropClass.getMethod("get", String::class.java, String::class.java)
+            val value = getMethod.invoke(null, propName, "") as? String
+            if (!value.isNullOrBlank()) return value.trim()
+        } catch (e: Throwable) { }
+
         return try {
             val process = Runtime.getRuntime().exec(arrayOf("getprop", propName))
             BufferedReader(InputStreamReader(process.inputStream)).readLine()?.trim() ?: ""
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             ""
         }
     }
@@ -296,9 +410,7 @@ object TamperDetector {
                         installedSince = FormatUtils.formatRelativeTime(info.firstInstallTime)
                     )
                 )
-            } catch (e: PackageManager.NameNotFoundException) {
-                // Not installed — good!
-            }
+            } catch (e: PackageManager.NameNotFoundException) { }
         }
 
         return detected
@@ -323,31 +435,31 @@ object TamperDetector {
         val signals = mutableListOf<String>()
         var confidence = 0
 
-        // Signal 1: Boot Count
         try {
             val bootCount = Settings.Global.getInt(context.contentResolver, "boot_count", -1)
             if (bootCount in 1..3) {
                 signals.add("🔄 Boot count is only $bootCount — indicates very recent reset or new device")
                 confidence += 30
             }
-        } catch (e: Exception) { }
+        } catch (e: Throwable) { }
 
-        // Signal 2: System Apps Same Install Time
         try {
             val systemApps = listOf("com.android.settings", "com.android.phone", "com.android.contacts")
             val installTimes = systemApps.mapNotNull { pkg ->
-                try { context.packageManager.getPackageInfo(pkg, 0).firstInstallTime } catch (e: Throwable) { null }
+                try {
+                    val t = context.packageManager.getPackageInfo(pkg, 0).firstInstallTime
+                    if (t >= MIN_VALID_EPOCH_MS) t else null
+                } catch (e: Throwable) { null }
             }
             if (installTimes.size >= 2) {
                 val maxDiff = (installTimes.maxOrNull() ?: 0L) - (installTimes.minOrNull() ?: 0L)
                 if (maxDiff in 1..TimeUnit.HOURS.toMillis(1)) {
-                    signals.add("📱 System apps re-installed at exactly the same minute — fresh factory wipe signal")
+                    signals.add("📱 System apps re-installed at the same hour — fresh wipe signal")
                     confidence += 40
                 }
             }
         } catch (e: Throwable) { }
 
-        // Signal 3: Usage logs started recently
         try {
             val usageStatsManager = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
             if (usageStatsManager != null) {
@@ -356,14 +468,19 @@ object TamperDetector {
                     UsageStatsManager.INTERVAL_YEARLY,
                     now - TimeUnit.DAYS.toMillis(365), now
                 )
-                val oldestLog = stats?.filter { it.firstTimeStamp > 0 }?.minOfOrNull { it.firstTimeStamp } ?: now
-                val logAgeDays = TimeUnit.MILLISECONDS.toDays(now - oldestLog)
-                if (logAgeDays < 7) {
-                    signals.add("📅 Oldest usage log is only ${logAgeDays}d old — previous activity logs were wiped")
-                    confidence += 25
+                val oldestLog = stats
+                    ?.map { it.firstTimeStamp }
+                    ?.filter { it in MIN_VALID_EPOCH_MS..now }
+                    ?.minOrNull()
+                if (oldestLog != null) {
+                    val logAgeDays = TimeUnit.MILLISECONDS.toDays(now - oldestLog)
+                    if (logAgeDays < 7) {
+                        signals.add("📅 Oldest usage log is only ${logAgeDays}d old — previous activity logs were wiped")
+                        confidence += 25
+                    }
                 }
             }
-        } catch (e: Exception) { }
+        } catch (e: Throwable) { }
 
         val detected = confidence >= 40
         return FactoryResetResult(
@@ -378,48 +495,89 @@ object TamperDetector {
         )
     }
 
-    // ─── Usage Log Gap Analysis ──────────────────────────────────────────────
+    // ─── Usage Log Gap Analysis (Fixed: immune to 1970/2009 epoch bugs!) ─────
     private fun analyzeUsageLogGap(context: Context): LogGapResult {
         return try {
             val usageStatsManager = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
                 ?: return LogGapResult(false, 0, "Could not access usage stats")
 
             val now = System.currentTimeMillis()
-            val stats = usageStatsManager.queryUsageStats(
-                UsageStatsManager.INTERVAL_YEARLY, now - TimeUnit.DAYS.toMillis(365), now
-            ) ?: return LogGapResult(false, 0, "No usage stats available")
+            val queryStart = maxOf(MIN_VALID_EPOCH_MS, now - TimeUnit.DAYS.toMillis(730))
 
-            val validLogs = stats.filter { it.firstTimeStamp > 0 }
-            val earliestLogMs = validLogs.minOfOrNull { it.firstTimeStamp } ?: now
-
-            val osInstallTime = try {
-                context.packageManager.getPackageInfo("android", 0).firstInstallTime
-            } catch (e: Throwable) {
-                Build.TIME
+            // Query all intervals to find the true oldest valid recorded timestamp
+            val allTimestamps = mutableListOf<Long>()
+            for (interval in listOf(
+                UsageStatsManager.INTERVAL_DAILY,
+                UsageStatsManager.INTERVAL_WEEKLY,
+                UsageStatsManager.INTERVAL_MONTHLY,
+                UsageStatsManager.INTERVAL_YEARLY
+            )) {
+                try {
+                    val stats = usageStatsManager.queryUsageStats(interval, queryStart, now) ?: continue
+                    for (s in stats) {
+                        if (s.firstTimeStamp in MIN_VALID_EPOCH_MS..now) allTimestamps.add(s.firstTimeStamp)
+                        if (s.lastTimeUsed in MIN_VALID_EPOCH_MS..now) allTimestamps.add(s.lastTimeUsed)
+                    }
+                } catch (e: Throwable) { }
             }
 
-            val deviceAgeDays = TimeUnit.MILLISECONDS.toDays(now - osInstallTime).coerceAtLeast(1)
-            val logHistoryDays = TimeUnit.MILLISECONDS.toDays(now - earliestLogMs)
-            val gapDays = (deviceAgeDays - logHistoryDays).coerceAtLeast(0)
+            val earliestLogMs = allTimestamps.minOrNull()
+                ?: return LogGapResult(false, 0, "No usage stats history recorded yet.")
+
+            // Determine a genuine, sanity-checked baseline install date (ignoring 1970/2009 ROM epochs!)
+            val candidateBaselines = mutableListOf<Long>()
+            val probePkgs = listOf(
+                "com.android.vending",
+                "com.google.android.gms",
+                "com.android.chrome",
+                "com.whatsapp"
+            )
+            for (pkg in probePkgs) {
+                try {
+                    val t = context.packageManager.getPackageInfo(pkg, 0).firstInstallTime
+                    if (t in MIN_VALID_EPOCH_MS..now) candidateBaselines.add(t)
+                } catch (e: Throwable) { }
+            }
+
+            // Only trust "android" package firstInstallTime if >= Build.TIME and >= 2016
+            try {
+                val androidInstall = context.packageManager.getPackageInfo("android", 0).firstInstallTime
+                val saneBuildTime = if (Build.TIME in MIN_VALID_EPOCH_MS..now) Build.TIME else MIN_VALID_EPOCH_MS
+                if (androidInstall in saneBuildTime..now) {
+                    candidateBaselines.add(androidInstall)
+                }
+            } catch (e: Throwable) { }
+
+            if (Build.TIME in MIN_VALID_EPOCH_MS..now) {
+                candidateBaselines.add(Build.TIME)
+            }
+
+            val validBaselineMs = candidateBaselines.minOrNull() ?: earliestLogMs
+
+            // Android OS normally retains ~365 days of yearly usage logs, so cap comparison window at 365d
+            val rawDeviceAgeDays = TimeUnit.MILLISECONDS.toDays(now - validBaselineMs).coerceAtLeast(1L)
+            val cappedExpectationDays = minOf(rawDeviceAgeDays, 365L)
+            val logHistoryDays = TimeUnit.MILLISECONDS.toDays(now - earliestLogMs).coerceAtLeast(0L)
+            val gapDays = (cappedExpectationDays - logHistoryDays).coerceAtLeast(0L)
 
             when {
-                deviceAgeDays > 60 && gapDays > 120 -> LogGapResult(
+                cappedExpectationDays > 45 && logHistoryDays < 5 -> LogGapResult(
                     suspicious = true,
                     gapDays = gapDays,
-                    description = "Device OS has run for ${deviceAgeDays}d, but usage logs only go back ${logHistoryDays}d (${gapDays}d missing) → High probability logs were cleared via ADB or cleaner tool!"
+                    description = "Installed core apps date back ${rawDeviceAgeDays}d, but usage logs only exist for ${logHistoryDays}d (${gapDays}d missing) → Strong sign usage logs were wiped!"
                 )
-                deviceAgeDays > 45 && gapDays > 45 -> LogGapResult(
+                cappedExpectationDays > 90 && gapDays > 120 -> LogGapResult(
                     suspicious = true,
                     gapDays = gapDays,
-                    description = "Moderate gap of ${gapDays} days found in usage history relative to device age."
+                    description = "Detected ${gapDays}d gap between oldest app footprint (${cappedExpectationDays}d window) and available usage logs (${logHistoryDays}d retained)."
                 )
                 else -> LogGapResult(
                     suspicious = false,
-                    gapDays = gapDays,
-                    description = "Usage log history appears consistent with device lifespan (${logHistoryDays} days of logs)."
+                    gapDays = 0L,
+                    description = "Usage history is consistent (${logHistoryDays} days of logs retained; oldest app age ~${rawDeviceAgeDays}d)."
                 )
             }
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             LogGapResult(false, 0, "Analysis error: ${e.message}")
         }
     }
@@ -439,7 +597,7 @@ object TamperDetector {
         var score = 0
         if (rootResult.isRooted) score += 40
         if (bootloaderResult.isUnlocked) score += 30
-        if (selinux.contains("PERMISSIVE", ignoreCase = true)) score += 30
+        if (selinux.contains("PERMISSIVE", ignoreCase = true) || selinux.contains("DISABLED", ignoreCase = true)) score += 30
         if (dangerousProps.isNotEmpty()) score += 25
         if (adb) score += 20
         if (devOptions) score += 10

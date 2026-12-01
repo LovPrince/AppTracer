@@ -32,6 +32,7 @@ import com.princeyy.ghosttracker.license.DiscordNotifier
 import com.princeyy.ghosttracker.license.LicenseManager
 import com.princeyy.ghosttracker.model.AppCategory
 import com.princeyy.ghosttracker.model.AppUsageInfo
+import com.princeyy.ghosttracker.model.InstallerOrigin
 import com.princeyy.ghosttracker.ui.AppAdapter
 import com.princeyy.ghosttracker.util.FormatUtils
 import kotlinx.coroutines.launch
@@ -42,11 +43,12 @@ import java.util.concurrent.TimeUnit
 /**
  * Main Forensic Dashboard Activity with HWID & Discord License Protection.
  * Features:
- *   - Uninstalled Ghost App Detection
- *   - Installer Source Detection (Play Store vs Sideloaded Chrome / WhatsApp APK)
- *   - Background Running Packages Identification
+ *   - Whole Uninstalled (Ghost) App Detection across all UsageStats intervals
+ *   - Granular Installer Origin Categorizer (Play Store, Chrome, WhatsApp, Telegram, APK, Unknown)
+ *   - Unknown Apps filter covering BOTH installed AND deleted/uninstalled unknown apps
+ *   - Live & Recent Background Running Packages via UsageEvents & ForegroundService telemetry
  *   - com.android.shell Deep Trigger Forensic Attribution
- *   - Deep Tamper & Bootloader Verification
+ *   - Deep Tamper, Root, SELinux, OEM Unlock & 30-Day Deleted Files Scanner
  *
  * Developed and Designed by Princeyy
  */
@@ -57,8 +59,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var adapter: AppAdapter
 
     private var currentFilterMode = AppAdapter.FilterMode.UNINSTALLED_ONLY
+    private var currentOriginFilter: InstallerOrigin? = null
     private var currentQuery = ""
-    private var currentTimeWindowDays = 7
+    // -1 = Whole Uninstalled / Full Device History (default!)
+    private var currentTimeWindowDays = -1
     private var currentDataset = listOf<AppUsageInfo>()
     private var currentSort = AppAdapter.SortOption.DEFAULT
 
@@ -76,6 +80,7 @@ class MainActivity : AppCompatActivity() {
         setupRecyclerView()
         setupTabs()
         setupTimeChips()
+        setupOriginCategorizerChips()
         setupSearch()
         setupActions()
         setupLicenseGate()
@@ -204,21 +209,22 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupTabs() {
-        binding.tabLayoutFilter.addTab(binding.tabLayoutFilter.newTab().setText("👻 Ghosts (0)"))
-        binding.tabLayoutFilter.addTab(binding.tabLayoutFilter.newTab().setText("📦 Sideloaded (0)"))
+        binding.tabLayoutFilter.addTab(binding.tabLayoutFilter.newTab().setText("👻 Whole Uninstalled (0)"))
+        binding.tabLayoutFilter.addTab(binding.tabLayoutFilter.newTab().setText("❓ Unknown / Sideload (0)"))
         binding.tabLayoutFilter.addTab(binding.tabLayoutFilter.newTab().setText("🔄 Background (0)"))
         binding.tabLayoutFilter.addTab(binding.tabLayoutFilter.newTab().setText("📱 Installed (0)"))
-        binding.tabLayoutFilter.addTab(binding.tabLayoutFilter.newTab().setText("All (0)"))
+        binding.tabLayoutFilter.addTab(binding.tabLayoutFilter.newTab().setText("All Apps (0)"))
 
         binding.tabLayoutFilter.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
             override fun onTabSelected(tab: TabLayout.Tab?) {
                 currentFilterMode = when (tab?.position) {
                     0 -> AppAdapter.FilterMode.UNINSTALLED_ONLY
-                    1 -> AppAdapter.FilterMode.SIDELOADED_ONLY
+                    1 -> AppAdapter.FilterMode.UNKNOWN_OR_SIDELOADED
                     2 -> AppAdapter.FilterMode.BACKGROUND_ACTIVE
                     3 -> AppAdapter.FilterMode.INSTALLED_ONLY
                     else -> AppAdapter.FilterMode.ALL
                 }
+                updateOriginChipCounts()
                 applyFilter()
             }
             override fun onTabUnselected(tab: TabLayout.Tab?) {}
@@ -227,10 +233,27 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupTimeChips() {
-        binding.chip24h.setOnClickListener { setTimeWindow(1) }
-        binding.chip7d.setOnClickListener { setTimeWindow(7) }
+        binding.chipWholeHistory.setOnClickListener { setTimeWindow(-1) }
         binding.chip30d.setOnClickListener { setTimeWindow(30) }
-        binding.chip1y.setOnClickListener { setTimeWindow(365) }
+        binding.chip7d.setOnClickListener { setTimeWindow(7) }
+        binding.chip24h.setOnClickListener { setTimeWindow(1) }
+    }
+
+    private fun setupOriginCategorizerChips() {
+        binding.chipOriginAll.setOnClickListener { setOriginFilter(null) }
+        binding.chipOriginUnknown.setOnClickListener { setOriginFilter(InstallerOrigin.UNKNOWN_ORIGIN) }
+        binding.chipOriginPlay.setOnClickListener { setOriginFilter(InstallerOrigin.PLAY_STORE) }
+        binding.chipOriginChrome.setOnClickListener { setOriginFilter(InstallerOrigin.CHROME_SIDELOAD) }
+        binding.chipOriginWhatsapp.setOnClickListener { setOriginFilter(InstallerOrigin.WHATSAPP_SIDELOAD) }
+        binding.chipOriginTelegram.setOnClickListener { setOriginFilter(InstallerOrigin.TELEGRAM_SIDELOAD) }
+        binding.chipOriginApk.setOnClickListener { setOriginFilter(InstallerOrigin.PACKAGE_INSTALLER) }
+        binding.chipOriginOem.setOnClickListener { setOriginFilter(InstallerOrigin.OEM_STORE) }
+        binding.chipOriginShell.setOnClickListener { setOriginFilter(InstallerOrigin.SYSTEM_SHELL) }
+    }
+
+    private fun setOriginFilter(origin: InstallerOrigin?) {
+        currentOriginFilter = origin
+        applyFilter()
     }
 
     private fun setTimeWindow(days: Int) {
@@ -286,6 +309,10 @@ class MainActivity : AppCompatActivity() {
         binding.btnOpenTamperDetection.setOnClickListener {
             startActivity(Intent(this, TamperDetectionActivity::class.java))
         }
+
+        binding.btnOpenDeletedFiles.setOnClickListener {
+            startActivity(Intent(this, DeletedFilesActivity::class.java))
+        }
     }
 
     private fun checkPermissionAndScan() {
@@ -327,7 +354,11 @@ class MainActivity : AppCompatActivity() {
 
         binding.progressBar.isVisible = true
         val endTime = System.currentTimeMillis()
-        val startTime = endTime - TimeUnit.DAYS.toMillis(currentTimeWindowDays.toLong())
+        val startTime = if (currentTimeWindowDays <= 0) {
+            0L // Whole Uninstalled / Full History
+        } else {
+            endTime - TimeUnit.DAYS.toMillis(currentTimeWindowDays.toLong())
+        }
 
         lifecycleScope.launch {
             try {
@@ -336,6 +367,7 @@ class MainActivity : AppCompatActivity() {
                 adapter.setData(results)
 
                 updateDashboard(results)
+                updateOriginChipCounts()
                 applyFilter()
 
                 // Auto Discord Webhook Audit Sync
@@ -352,7 +384,9 @@ class MainActivity : AppCompatActivity() {
     private fun updateDashboard(results: List<AppUsageInfo>) {
         val ghosts = results.filter { !it.isInstalled }
         val active = results.filter { it.isInstalled }
-        val sideloaded = results.filter { it.category == AppCategory.SIDELOADED_APK }
+        val unknownAndSideloaded = results.filter {
+            it.installerOrigin.isSideloadedOrUnknown || it.category == AppCategory.SIDELOADED_APK
+        }
         val background = results.filter { it.isCurrentlyRunningBackground }
 
         val ghostFgTotal = ghosts.sumOf { it.totalForegroundTimeMs }
@@ -364,8 +398,8 @@ class MainActivity : AppCompatActivity() {
         binding.tvInstalledCount.text = active.size.toString()
         binding.tvActiveTime.text = "${FormatUtils.formatDuration(activeFgTotal)} screen time"
 
-        binding.tabLayoutFilter.getTabAt(0)?.text = "👻 Ghosts (${ghosts.size})"
-        binding.tabLayoutFilter.getTabAt(1)?.text = "📦 Sideloaded (${sideloaded.size})"
+        binding.tabLayoutFilter.getTabAt(0)?.text = "👻 Whole Uninstalled (${ghosts.size})"
+        binding.tabLayoutFilter.getTabAt(1)?.text = "❓ Unknown / Sideload (${unknownAndSideloaded.size})"
         binding.tabLayoutFilter.getTabAt(2)?.text = "🔄 Background (${background.size})"
         binding.tabLayoutFilter.getTabAt(3)?.text = "📱 Installed (${active.size})"
         binding.tabLayoutFilter.getTabAt(4)?.text = "All (${results.size})"
@@ -382,17 +416,47 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun updateOriginChipCounts() {
+        val baseList = when (currentFilterMode) {
+            AppAdapter.FilterMode.UNINSTALLED_ONLY -> currentDataset.filter { !it.isInstalled }
+            AppAdapter.FilterMode.UNKNOWN_OR_SIDELOADED -> currentDataset.filter {
+                it.installerOrigin.isSideloadedOrUnknown || it.category == AppCategory.SIDELOADED_APK
+            }
+            AppAdapter.FilterMode.BACKGROUND_ACTIVE -> currentDataset.filter { it.isCurrentlyRunningBackground }
+            AppAdapter.FilterMode.INSTALLED_ONLY -> currentDataset.filter { it.isInstalled }
+            AppAdapter.FilterMode.ALL -> currentDataset
+        }
+
+        fun countOrigin(origin: InstallerOrigin) = baseList.count { it.installerOrigin == origin }
+
+        binding.chipOriginAll.text = "All Origins (${baseList.size})"
+        binding.chipOriginUnknown.text = "❓ Unknown / Deleted (${countOrigin(InstallerOrigin.UNKNOWN_ORIGIN)})"
+        binding.chipOriginPlay.text = "🛡️ Play Store (${countOrigin(InstallerOrigin.PLAY_STORE)})"
+        binding.chipOriginChrome.text = "🌐 Chrome Side (${countOrigin(InstallerOrigin.CHROME_SIDELOAD)})"
+        binding.chipOriginWhatsapp.text = "💬 WhatsApp Side (${countOrigin(InstallerOrigin.WHATSAPP_SIDELOAD)})"
+        binding.chipOriginTelegram.text = "✈️ Telegram Side (${countOrigin(InstallerOrigin.TELEGRAM_SIDELOAD)})"
+        binding.chipOriginApk.text = "📦 APK Installer (${countOrigin(InstallerOrigin.PACKAGE_INSTALLER)})"
+        binding.chipOriginOem.text = "🏪 OEM Store (${countOrigin(InstallerOrigin.OEM_STORE)})"
+        binding.chipOriginShell.text = "⚡ Shell / ADB (${countOrigin(InstallerOrigin.SYSTEM_SHELL)})"
+    }
+
     private fun applyFilter() {
-        adapter.filter(currentQuery, currentFilterMode)
+        adapter.filter(currentQuery, currentFilterMode, currentOriginFilter)
         val isEmpty = adapter.itemCount == 0
         binding.layoutEmpty.isVisible = isEmpty
         if (isEmpty) {
-            binding.tvEmptyMessage.text = when (currentFilterMode) {
-                AppAdapter.FilterMode.UNINSTALLED_ONLY -> "No uninstalled ghost apps detected in this timeframe."
-                AppAdapter.FilterMode.SIDELOADED_ONLY -> "No sideloaded or unknown source APKs detected."
-                AppAdapter.FilterMode.BACKGROUND_ACTIVE -> "No active background running processes detected."
-                AppAdapter.FilterMode.INSTALLED_ONLY -> "No active installed apps found."
-                AppAdapter.FilterMode.ALL -> "No apps match your search."
+            binding.tvEmptyMessage.text = when {
+                currentOriginFilter != null ->
+                    "No apps with origin '${currentOriginFilter!!.displayName}' in this view."
+                currentFilterMode == AppAdapter.FilterMode.UNINSTALLED_ONLY ->
+                    "No uninstalled ghost apps found in usage logs."
+                currentFilterMode == AppAdapter.FilterMode.UNKNOWN_OR_SIDELOADED ->
+                    "No unknown source or sideloaded apps detected."
+                currentFilterMode == AppAdapter.FilterMode.BACKGROUND_ACTIVE ->
+                    "No active background services or recent background apps detected."
+                currentFilterMode == AppAdapter.FilterMode.INSTALLED_ONLY ->
+                    "No active installed apps found."
+                else -> "No apps match your search."
             }
         }
     }
@@ -458,8 +522,10 @@ class MainActivity : AppCompatActivity() {
         tvAppName.text = item.appName
         tvPackage.text = item.packageName
 
-        // Category & Installer details
-        tvCategory.text = "${item.category.badge} • ${item.installerSourceLabel}"
+        val bgNote = if (item.isCurrentlyRunningBackground && !item.backgroundDetail.isNullOrBlank()) {
+            "\n🔄 ${item.backgroundDetail}"
+        } else ""
+        tvCategory.text = "${item.installerOrigin.chipLabel} • ${item.installerSourceLabel}$bgNote"
         tvCategory.setTextColor(android.graphics.Color.parseColor(item.category.colorHex))
         tvCategory.isVisible = true
 
@@ -490,7 +556,6 @@ class MainActivity : AppCompatActivity() {
         }
         tvFirstUsed.text = FormatUtils.formatExactDateTime(item.firstTimeStamp)
 
-        // Forensic Launch Timeline
         if (item.sessions.isNotEmpty()) {
             tvTimelineFallback.isVisible = false
             item.sessions.take(10).forEach { session ->
@@ -531,8 +596,9 @@ class MainActivity : AppCompatActivity() {
                 appendLine("═══ GhostTrack Forensics Report ═══")
                 appendLine("App Name: ${item.appName}")
                 appendLine("Package: ${item.packageName}")
-                appendLine("Installer Origin: ${item.installerSourceLabel}")
-                appendLine("Background Status: ${if (item.isCurrentlyRunningBackground) "RUNNING" else "STOPPED"}")
+                appendLine("Origin Category: ${item.installerOrigin.displayName}")
+                appendLine("Installer Source: ${item.installerSourceLabel}")
+                appendLine("Background Status: ${if (item.isCurrentlyRunningBackground) item.backgroundDetail ?: "RUNNING" else "STOPPED"}")
                 appendLine("Status: ${if (item.isInstalled) "INSTALLED" else "UNINSTALLED (GHOST)"}")
                 if (!item.isInstalled && item.uninstalledAtMs > 0) {
                     appendLine("Uninstalled Timestamp: ${FormatUtils.formatExactDateTime(item.uninstalledAtMs)}")
@@ -552,21 +618,17 @@ class MainActivity : AppCompatActivity() {
         dialog.show()
     }
 
-    /**
-     * Deep Forensic Investigation Dialog for com.android.shell
-     * Explains what the shell process is, why it was logged, and what triggered it.
-     */
     private fun showShellForensicsDialog(shellApp: AppUsageInfo?) {
         val message = buildString {
             appendLine("⚡ WHAT IS com.android.shell?")
-            appendLine("`com.android.shell` is Android's privileged command-line execution service (running under Linux UID 2000). It is NOT a standard user app.")
+            appendLine("`com.android.shell` is Android's privileged command-line execution service (running under Linux UID 2000). It is NOT a normal user app.")
             appendLine()
             appendLine("🔍 WHY DID IT SHOW UP IN YOUR USAGE STATS?")
-            appendLine("Android records foreground time for `com.android.shell` whenever:")
-            appendLine(" 1. A computer connected via USB and executed 'adb shell' commands (e.g. adb install, pm clear, dumpsys).")
-            appendLine(" 2. A wireless ADB app on the phone (like LADB) executed privileged shell commands without a PC.")
-            appendLine(" 3. Shizuku API executed privileged background commands requested by an app.")
-            appendLine(" 4. A terminal app (like Termux) executed shell sessions.")
+            appendLine("Android records activity for `com.android.shell` whenever:")
+            appendLine(" 1. A computer connected via USB ran 'adb shell' or 'adb install'.")
+            appendLine(" 2. A wireless ADB app (LADB, PdaNet) executed privileged commands without a PC.")
+            appendLine(" 3. Shizuku or Dhizuku ran privileged background APIs under shell UID 2000.")
+            appendLine(" 4. A terminal emulator (Termux) or automated script invoked shell.")
             appendLine()
             if (shellApp != null) {
                 appendLine("📊 RECORDED SHELL METRICS:")
@@ -582,7 +644,7 @@ class MainActivity : AppCompatActivity() {
             }
             appendLine()
             appendLine("🛡️ FORENSIC VERDICT:")
-            appendLine("Someone or some app has executed terminal/ADB commands with elevated privileges on this device.")
+            appendLine("Elevated ADB / terminal commands or Shizuku privileged operations were executed on this device.")
         }
 
         AlertDialog.Builder(this)
@@ -593,6 +655,9 @@ class MainActivity : AppCompatActivity() {
                 clipboard.setPrimaryClip(ClipData.newPlainText("ShellForensics", message))
                 Toast.makeText(this, "Copied Shell Forensics!", Toast.LENGTH_SHORT).show()
             }
+            .setNeutralButton("Open Root & OEM Check") { _, _ ->
+                startActivity(Intent(this, TamperDetectionActivity::class.java))
+            }
             .setNegativeButton("Close", null)
             .show()
     }
@@ -601,7 +666,8 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             val hwid = LicenseManager.getDeviceHwid(this@MainActivity)
             val ghosts = currentDataset.filter { !it.isInstalled }
-            val sideloaded = currentDataset.filter { it.category == AppCategory.SIDELOADED_APK }
+            val sideloaded = currentDataset.filter { it.installerOrigin.isSideloadedOrUnknown }
+            val shellApp = currentDataset.find { it.packageName == "com.android.shell" }
             val ghostFgTotal = ghosts.sumOf { it.totalForegroundTimeMs }
 
             val sent = DiscordNotifier.sendScanAuditReport(
@@ -610,9 +676,9 @@ class MainActivity : AppCompatActivity() {
                 ghostTimeFormatted = FormatUtils.formatDuration(ghostFgTotal),
                 installedCount = currentDataset.filter { it.isInstalled }.size,
                 timeWindowDays = currentTimeWindowDays,
-                vaultApps = sideloaded,
-                vaultTraces = emptyList(),
-                topGhosts = ghosts.take(6)
+                sideloadedApps = sideloaded,
+                topGhosts = ghosts.take(6),
+                shellApp = shellApp
             )
 
             if (isManual) {
@@ -645,6 +711,10 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    private fun getWindowDescription(): String {
+        return if (currentTimeWindowDays <= 0) "Whole Uninstalled Apps (Full History)" else "Last $currentTimeWindowDays days"
+    }
+
     private fun exportForensicReportText() {
         val ghosts = currentDataset.filter { !it.isInstalled }
         val installed = currentDataset.filter { it.isInstalled }
@@ -655,7 +725,7 @@ class MainActivity : AppCompatActivity() {
             appendLine("═══════════════════════════════════════════")
             appendLine("Scan Timestamp: ${FormatUtils.formatIsoDateTime(System.currentTimeMillis())}")
             appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE})")
-            appendLine("Time Window: Past $currentTimeWindowDays days")
+            appendLine("Scan Scope: ${getWindowDescription()}")
             appendLine("Total Uninstalled (Ghost) Apps: ${ghosts.size}")
             appendLine("Total Installed Apps Monitored: ${installed.size}")
             appendLine("───────────────────────────────────────────")
@@ -663,9 +733,10 @@ class MainActivity : AppCompatActivity() {
             appendLine("───────────────────────────────────────────")
             currentDataset.forEachIndexed { index, app ->
                 val status = if (app.isInstalled) "INSTALLED" else "UNINSTALLED GHOST"
-                val bg = if (app.isCurrentlyRunningBackground) " [RUNNING IN BG]" else ""
+                val bg = if (app.isCurrentlyRunningBackground) " [BG: ${app.backgroundDetail ?: "RUNNING"}]" else ""
                 appendLine("${index + 1}. ${app.appName} (${app.packageName})")
                 appendLine("   • Status: $status$bg")
+                appendLine("   • Origin Category: ${app.installerOrigin.displayName}")
                 appendLine("   • Installer Source: ${app.installerSourceLabel}")
                 if (app.uninstalledAtMs > 0) {
                     appendLine("   • Uninstalled: ${FormatUtils.formatExactDateTime(app.uninstalledAtMs)}")
@@ -688,13 +759,13 @@ class MainActivity : AppCompatActivity() {
 
     private fun exportForensicReportCsv() {
         val csv = buildString {
-            appendLine("App Name,Package Name,Status,Installer Source,Background Running,Foreground Time,Foreground ms,Sessions,Last Used,First Seen,Uninstalled Date")
+            appendLine("App Name,Package Name,Status,Origin Category,Installer Source,Background Running,Foreground Time,Foreground ms,Sessions,Last Used,First Seen,Uninstalled Date")
             currentDataset.forEach { app ->
                 val status = if (app.isInstalled) "INSTALLED" else "UNINSTALLED GHOST"
                 val uninstalledStr = if (app.uninstalledAtMs > 0) FormatUtils.formatExactDateTime(app.uninstalledAtMs) else ""
                 val cleanAppName = app.appName.replace(",", " ")
                 val cleanInstaller = app.installerSourceLabel.replace(",", " ")
-                appendLine("\"$cleanAppName\",\"${app.packageName}\",\"$status\",\"$cleanInstaller\",${app.isCurrentlyRunningBackground},\"${FormatUtils.formatDuration(app.totalForegroundTimeMs)}\",${app.totalForegroundTimeMs},${app.sessionCount},\"${FormatUtils.formatExactDateTime(app.lastTimeUsed)}\",\"${FormatUtils.formatExactDateTime(app.firstTimeStamp)}\",\"$uninstalledStr\"")
+                appendLine("\"$cleanAppName\",\"${app.packageName}\",\"$status\",\"${app.installerOrigin.displayName}\",\"$cleanInstaller\",${app.isCurrentlyRunningBackground},\"${FormatUtils.formatDuration(app.totalForegroundTimeMs)}\",${app.totalForegroundTimeMs},${app.sessionCount},\"${FormatUtils.formatExactDateTime(app.lastTimeUsed)}\",\"${FormatUtils.formatExactDateTime(app.firstTimeStamp)}\",\"$uninstalledStr\"")
             }
         }
         shareTextContent(csv, "Export Forensic Report (CSV)")
@@ -704,6 +775,7 @@ class MainActivity : AppCompatActivity() {
         val root = JSONObject()
         root.put("tool", "GhostTrack Forensics")
         root.put("author", "Princeyy")
+        root.put("scope", getWindowDescription())
         root.put("timestamp", FormatUtils.formatIsoDateTime(System.currentTimeMillis()))
         root.put("device", "${Build.MANUFACTURER} ${Build.MODEL}")
 
@@ -713,8 +785,10 @@ class MainActivity : AppCompatActivity() {
             obj.put("appName", app.appName)
             obj.put("packageName", app.packageName)
             obj.put("isInstalled", app.isInstalled)
+            obj.put("installerOrigin", app.installerOrigin.name)
             obj.put("installerSource", app.installerSourceLabel)
             obj.put("isCurrentlyRunningBackground", app.isCurrentlyRunningBackground)
+            obj.put("backgroundDetail", app.backgroundDetail)
             obj.put("totalForegroundTimeMs", app.totalForegroundTimeMs)
             obj.put("sessionCount", app.sessionCount)
             obj.put("lastTimeUsed", FormatUtils.formatIsoDateTime(app.lastTimeUsed))
@@ -744,7 +818,7 @@ class MainActivity : AppCompatActivity() {
     private fun showAboutPrinceyyDialog() {
         AlertDialog.Builder(this)
             .setTitle("👑 GhostTrack Forensics")
-            .setMessage("Developed and Designed by Princeyy.\n\nProtected by Princeyy CryptoVault & HWID licensing.\nAll forensics are computed completely locally on-device without any internet or data leakage.")
+            .setMessage("Developed and Designed by Princeyy.\n\nProtected by Princeyy CryptoVault & HWID licensing.\nAll forensics are computed completely locally on-device without any data leakage.")
             .setPositiveButton("Awesome", null)
             .show()
     }

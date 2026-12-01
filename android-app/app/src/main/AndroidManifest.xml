@@ -19,8 +19,12 @@
     <!-- Notifications for instant uninstalled ghost app alerts (Android 13+) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <!-- Storage permissions for detecting leftover vault folders and hidden files -->
+    <!-- Storage permissions for 30-day deleted/trashed files scan (non-media files only) -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+    <uses-permission
+        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage" />
 
     <application
         android:allowBackup="true"
@@ -46,6 +50,11 @@
             android:name=".TamperDetectionActivity"
             android:exported="false"
             android:label="Tamper Detection" />
+
+        <activity
+            android:name=".DeletedFilesActivity"
+            android:exported="false"
+            android:label="30-Day Deleted Files" />
 
         <!-- BroadcastReceiver for instant detection of uninstalled apps -->
         <receiver

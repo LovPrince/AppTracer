@@ -749,14 +749,14 @@
       <!-- Quick Metrics Grid -->
       <div class="stats-grid">
         <div class="stat-card ghost">
-          <div class="label">👻 Uninstalled Ghost Apps</div>
+          <div class="label">👻 Whole Uninstalled Apps</div>
           <div class="value" id="statGhostCount">0</div>
           <div class="sub" id="statGhostTime">0m screen time</div>
         </div>
         <div class="stat-card sideload">
-          <div class="label">📦 Sideloaded / Non-Play</div>
+          <div class="label">❓ Unknown &amp; Sideloaded</div>
           <div class="value" id="statSideloadCount">0</div>
-          <div class="sub" id="statSideloadTime">0m screen time</div>
+          <div class="sub" id="statSideloadTime">Installed + Deleted Unknowns</div>
         </div>
         <div class="stat-card">
           <div class="label">🔄 Background Active Apps</div>
@@ -798,15 +798,15 @@
       <!-- Controls & Filter Bar -->
       <div class="controls-bar">
         <div class="filter-tabs">
-          <button class="tab-btn active" onclick="setFilter('uninstalled', this)">👻 Ghosts</button>
-          <button class="tab-btn" onclick="setFilter('sideloaded', this)">📦 Sideloaded</button>
+          <button class="tab-btn active" onclick="setFilter('uninstalled', this)">👻 Whole Uninstalled</button>
+          <button class="tab-btn" onclick="setFilter('sideloaded', this)">❓ Unknown / Sideload</button>
           <button class="tab-btn" onclick="setFilter('background', this)">🔄 Background</button>
           <button class="tab-btn" onclick="setFilter('installed', this)">📱 Installed</button>
           <button class="tab-btn" onclick="setFilter('all', this)">All Apps</button>
         </div>
 
         <div class="filter-right">
-          <input type="text" id="searchInput" class="search-input" placeholder="Search package, origin, or name…" oninput="renderApps()">
+          <input type="text" id="searchInput" class="search-input" placeholder="Search app, package, or origin (chrome, whatsapp, unknown)…" oninput="renderApps()">
           
           <select id="sortSelect" class="sort-select" onchange="changeSort(this.value)">
             <option value="time">⏱️ Screen Time (High to Low)</option>
@@ -826,6 +826,20 @@
               <span>💻 JSON</span>
             </button>
           </div>
+        </div>
+      </div>
+
+      <!-- Installer Origin Categorizer Bar -->
+      <div class="controls-bar" style="padding: 10px 14px; margin-top: -10px;">
+        <div class="filter-tabs" id="originCategorizerTabs">
+          <button class="tab-btn origin-btn active" data-origin="all" onclick="setOriginFilter('all', this)">All Origins</button>
+          <button class="tab-btn origin-btn" data-origin="unknown" onclick="setOriginFilter('unknown', this)">❓ Unknown / Deleted</button>
+          <button class="tab-btn origin-btn" data-origin="playstore" onclick="setOriginFilter('playstore', this)">🛡️ Play Store</button>
+          <button class="tab-btn origin-btn" data-origin="chrome" onclick="setOriginFilter('chrome', this)">🌐 Chrome Side</button>
+          <button class="tab-btn origin-btn" data-origin="whatsapp" onclick="setOriginFilter('whatsapp', this)">💬 WhatsApp Side</button>
+          <button class="tab-btn origin-btn" data-origin="telegram" onclick="setOriginFilter('telegram', this)">✈️ Telegram Side</button>
+          <button class="tab-btn origin-btn" data-origin="apk" onclick="setOriginFilter('apk', this)">📦 APK Installer</button>
+          <button class="tab-btn origin-btn" data-origin="shell" onclick="setOriginFilter('shell', this)">⚡ Shell / ADB</button>
         </div>
       </div>
 
@@ -1062,8 +1076,9 @@
         packageName: "com.android.shell",
         isInstalled: true,
         category: "System Shell / ADB",
-        installerSource: "Built-in System Binary (UID 2000)",
-        isBackground: false,
+        originKey: "shell",
+        installerSource: "⚡ Built-in System Binary (UID 2000)",
+        isBackground: true,
         fgTimeMs: 840000, // 14m
         sessions: 12,
         firstUsed: "2026-11-01 10:00:00",
@@ -1073,8 +1088,9 @@
         appName: "GBWhatsApp",
         packageName: "com.gbwhatsapp",
         isInstalled: false,
-        category: "Sideloaded / Non-Play",
-        installerSource: "⚠️ Sideloaded via Chrome Browser",
+        category: "Unknown / Sideloaded",
+        originKey: "chrome",
+        installerSource: "🌐 Sideloaded via Chrome Browser",
         isBackground: false,
         fgTimeMs: 14500000, // 4h 01m
         sessions: 62,
@@ -1082,11 +1098,38 @@
         lastUsed: "2026-11-14 23:10:00"
       },
       {
+        appName: "Custom Mod Tool APK",
+        packageName: "com.mod.stealthapp",
+        isInstalled: false,
+        category: "Unknown / Sideloaded",
+        originKey: "whatsapp",
+        installerSource: "💬 Sideloaded via WhatsApp APK",
+        isBackground: false,
+        fgTimeMs: 5200000,
+        sessions: 21,
+        firstUsed: "2026-10-08 18:10:00",
+        lastUsed: "2026-11-11 21:40:00"
+      },
+      {
+        appName: "Deleted Unknown APK",
+        packageName: "com.hidden.unknownapp",
+        isInstalled: false,
+        category: "Unknown / Sideloaded",
+        originKey: "unknown",
+        installerSource: "❓ Unknown Source (Deleted App)",
+        isBackground: false,
+        fgTimeMs: 3600000,
+        sessions: 14,
+        firstUsed: "2026-09-20 09:00:00",
+        lastUsed: "2026-11-02 19:15:00"
+      },
+      {
         appName: "TikTok (Modded)",
         packageName: "com.zhiliaoapp.musically",
         isInstalled: false,
-        category: "Sideloaded / Non-Play",
-        installerSource: "⚠️ Sideloaded via Telegram APK",
+        category: "Unknown / Sideloaded",
+        originKey: "telegram",
+        installerSource: "✈️ Sideloaded via Telegram APK",
         isBackground: false,
         fgTimeMs: 19800000, // 5h 30m
         sessions: 74,
@@ -1098,7 +1141,8 @@
         packageName: "org.telegram.messenger",
         isInstalled: true,
         category: "Encrypted Chat",
-        installerSource: "Google Play Store",
+        originKey: "playstore",
+        installerSource: "🛡️ Google Play Store",
         isBackground: true,
         fgTimeMs: 22400000, // 6h 13m
         sessions: 130,
@@ -1110,7 +1154,8 @@
         packageName: "com.whatsapp",
         isInstalled: true,
         category: "Social & Chat",
-        installerSource: "Google Play Store",
+        originKey: "playstore",
+        installerSource: "🛡️ Google Play Store",
         isBackground: true,
         fgTimeMs: 38200000, // 10h 36m
         sessions: 195,
@@ -1122,7 +1167,8 @@
         packageName: "com.kiloo.subwaysurf",
         isInstalled: false,
         category: "General",
-        installerSource: "Google Play Store",
+        originKey: "playstore",
+        installerSource: "🛡️ Google Play Store",
         isBackground: false,
         fgTimeMs: 4200000, // 1h 10m
         sessions: 16,
@@ -1134,7 +1180,8 @@
         packageName: "com.android.chrome",
         isInstalled: true,
         category: "General",
-        installerSource: "Google Play Store / System",
+        originKey: "playstore",
+        installerSource: "🛡️ Google Play Store",
         isBackground: true,
         fgTimeMs: 29100000, // 8h 05m
         sessions: 92,
@@ -1145,6 +1192,7 @@
 
     let currentApps = [...SAMPLE_APPS];
     let currentFilter = 'uninstalled';
+    let currentOriginFilter = 'all';
     let currentSort = 'time';
     let selectedApp = null;
 
@@ -1172,7 +1220,7 @@
 
     function updateStats() {
       const ghosts = currentApps.filter(a => !a.isInstalled);
-      const sideloaded = currentApps.filter(a => a.installerSource.includes('Sideloaded') || a.category.includes('Sideloaded'));
+      const sideloaded = currentApps.filter(a => isUnknownOrSideloaded(a));
       const bgApps = currentApps.filter(a => a.isBackground);
       const installed = currentApps.filter(a => a.isInstalled);
 
@@ -1194,6 +1242,20 @@
       renderCategoryAnalytics();
     }
 
+    function isUnknownOrSideloaded(a) {
+      return a.originKey === 'unknown' || a.originKey === 'chrome' || a.originKey === 'whatsapp' ||
+        a.originKey === 'telegram' || a.originKey === 'apk' ||
+        a.installerSource.includes('Sideloaded') || a.installerSource.includes('Unknown') ||
+        a.category.includes('Unknown') || a.category.includes('Sideloaded');
+    }
+
+    function setOriginFilter(originKey, btn) {
+      currentOriginFilter = originKey;
+      document.querySelectorAll('.origin-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderApps();
+    }
+
     function renderCategoryAnalytics() {
       const container = document.getElementById('categoryBarsContainer');
       container.innerHTML = '';
@@ -1205,6 +1267,7 @@
 
       const maxTime = Math.max(...Object.values(catMap), 1);
       const catColors = {
+        'Unknown / Sideloaded': '#f59e0b',
         'Sideloaded / Non-Play': '#f59e0b',
         'System Shell / ADB': '#ef4444',
         'Encrypted Chat': '#8b5cf6',
@@ -1249,9 +1312,11 @@
       let filtered = currentApps.filter(app => {
         const matchesFilter = (currentFilter === 'all') ||
           (currentFilter === 'uninstalled' && !app.isInstalled) ||
-          (currentFilter === 'sideloaded' && (app.installerSource.includes('Sideloaded') || app.category.includes('Sideloaded'))) ||
+          (currentFilter === 'sideloaded' && isUnknownOrSideloaded(app)) ||
           (currentFilter === 'background' && app.isBackground) ||
           (currentFilter === 'installed' && app.isInstalled);
+
+        const matchesOrigin = currentOriginFilter === 'all' || app.originKey === currentOriginFilter;
         
         const matchesQuery = query === '' ||
           app.appName.toLowerCase().includes(query) ||
@@ -1259,7 +1324,7 @@
           app.installerSource.toLowerCase().includes(query) ||
           app.category.toLowerCase().includes(query);
 
-        return matchesFilter && matchesQuery;
+        return matchesFilter && matchesOrigin && matchesQuery;
       });
 
       if (currentSort === 'time') {
@@ -1524,8 +1589,9 @@ Paste this key into GhostTrack on your phone to unlock full forensics!`;
             appName: simpleName.charAt(0).toUpperCase() + simpleName.slice(1),
             packageName: pkg,
             isInstalled: false,
-            category: pkg === "com.android.shell" ? "System Shell / ADB" : "Sideloaded / Non-Play",
-            installerSource: "Imported via ADB Dump",
+            category: pkg === "com.android.shell" ? "System Shell / ADB" : "Unknown / Sideloaded",
+            originKey: pkg === "com.android.shell" ? "shell" : "unknown",
+            installerSource: pkg === "com.android.shell" ? "⚡ Built-in System Binary (UID 2000)" : "❓ Unknown / Imported via ADB Dump",
             isBackground: false,
             fgTimeMs: fgMs,
             sessions: Math.max(1, Math.floor(fgMs / 60000)),

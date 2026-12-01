@@ -42,7 +42,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Uninstalled App Forensics"
+                    android:text="Whole Uninstalled &amp; Origin Forensics"
                     android:textColor="@color/text_secondary"
                     android:textSize="12sp" />
             </LinearLayout>
@@ -191,7 +191,7 @@
             android:paddingEnd="12dp"
             android:paddingBottom="6dp">
 
-            <!-- Card: Ghost Apps Detected -->
+            <!-- Card: Whole Uninstalled Apps Detected -->
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -223,7 +223,7 @@
                     android:id="@+id/tvGhostTime"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="0m 0s total fg"
+                    android:text="0s screen time"
                     android:textColor="@color/text_secondary"
                     android:textSize="11sp" />
             </LinearLayout>
@@ -260,67 +260,111 @@
                     android:id="@+id/tvActiveTime"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="0m 0s total fg"
+                    android:text="0s screen time"
                     android:textColor="@color/text_secondary"
                     android:textSize="11sp" />
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Tamper & Forensic Integrity Scanner Quick Launch Card -->
+        <!-- Two-Column Forensic Tools Strip: Tamper Scanner & 30d Deleted Files -->
         <LinearLayout
-            android:id="@+id/btnOpenTamperDetection"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginStart="12dp"
-            android:layout_marginEnd="12dp"
-            android:layout_marginTop="4dp"
-            android:layout_marginBottom="4dp"
-            android:background="@drawable/bg_rounded_card"
-            android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="14dp"
-            android:paddingTop="12dp"
-            android:paddingEnd="14dp"
-            android:paddingBottom="12dp"
-            android:clickable="true"
-            android:focusable="true">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="🕵️"
-                android:textSize="22sp" />
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:paddingTop="2dp"
+            android:paddingBottom="4dp">
 
             <LinearLayout
+                android:id="@+id/btnOpenTamperDetection"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:layout_marginStart="10dp"
-                android:orientation="vertical">
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/bg_rounded_card"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="10dp"
+                android:clickable="true"
+                android:focusable="true">
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Tamper &amp; Forensic Integrity Scanner"
-                    android:textColor="@color/white"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
+                    android:text="🕵️"
+                    android:textSize="18sp" />
 
-                <TextView
-                    android:layout_width="wrap_content"
+                <LinearLayout
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:text="Detect ADB, Shizuku, LADB, Root &amp; Factory Reset"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="11sp" />
+                    android:layout_weight="1"
+                    android:layout_marginStart="8dp"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Root &amp; OEM Check"
+                        android:textColor="@color/white"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="SELinux, ADB &amp; Log Gap"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="10sp"
+                        android:maxLines="1"
+                        android:ellipsize="end" />
+                </LinearLayout>
             </LinearLayout>
 
-            <TextView
-                android:layout_width="wrap_content"
+            <LinearLayout
+                android:id="@+id/btnOpenDeletedFiles"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:text="SCAN →"
-                android:textColor="@color/secondary"
-                android:textSize="12sp"
-                android:textStyle="bold" />
+                android:layout_weight="1"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/bg_rounded_card"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="10dp"
+                android:clickable="true"
+                android:focusable="true">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="🗑️"
+                    android:textSize="18sp" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="8dp"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="30d Deleted Files"
+                        android:textColor="@color/white"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Docs, APKs, ZIPs (No Media)"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="10sp"
+                        android:maxLines="1"
+                        android:ellipsize="end" />
+                </LinearLayout>
+            </LinearLayout>
         </LinearLayout>
 
         <!-- Android System Shell & ADB Trigger Attribution Card -->
@@ -331,7 +375,7 @@
             android:layout_marginStart="12dp"
             android:layout_marginEnd="12dp"
             android:layout_marginTop="2dp"
-            android:layout_marginBottom="6dp"
+            android:layout_marginBottom="4dp"
             android:background="@drawable/bg_badge_uninstalled"
             android:gravity="center_vertical"
             android:orientation="horizontal"
@@ -382,15 +426,15 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- Time Range Selector Horizontal Scroll -->
+        <!-- History Scope Chips (Defaults to Whole Uninstalled Apps / All History) -->
         <HorizontalScrollView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:scrollbars="none"
             android:paddingStart="12dp"
             android:paddingEnd="12dp"
-            android:paddingTop="6dp"
-            android:paddingBottom="6dp">
+            android:paddingTop="4dp"
+            android:paddingBottom="2dp">
 
             <com.google.android.material.chip.ChipGroup
                 android:id="@+id/chipGroupTimeRange"
@@ -399,21 +443,12 @@
                 app:singleSelection="true">
 
                 <com.google.android.material.chip.Chip
-                    android:id="@+id/chip24h"
-                    style="@style/Widget.Material3.Chip.Filter"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Past 24H"
-                    android:textColor="@color/white"
-                    app:chipBackgroundColor="@color/bg_chip" />
-
-                <com.google.android.material.chip.Chip
-                    android:id="@+id/chip7d"
+                    android:id="@+id/chipWholeHistory"
                     style="@style/Widget.Material3.Chip.Filter"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:checked="true"
-                    android:text="Past 7 Days"
+                    android:text="👻 Whole Uninstalled Apps"
                     android:textColor="@color/white"
                     app:chipBackgroundColor="@color/bg_chip" />
 
@@ -422,22 +457,31 @@
                     style="@style/Widget.Material3.Chip.Filter"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Past 30 Days"
+                    android:text="Last 30 Days"
                     android:textColor="@color/white"
                     app:chipBackgroundColor="@color/bg_chip" />
 
                 <com.google.android.material.chip.Chip
-                    android:id="@+id/chip1y"
+                    android:id="@+id/chip7d"
                     style="@style/Widget.Material3.Chip.Filter"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Past 1 Year"
+                    android:text="Last 7 Days"
+                    android:textColor="@color/white"
+                    app:chipBackgroundColor="@color/bg_chip" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chip24h"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Last 24H"
                     android:textColor="@color/white"
                     app:chipBackgroundColor="@color/bg_chip" />
             </com.google.android.material.chip.ChipGroup>
         </HorizontalScrollView>
 
-        <!-- Filter Tabs: [Uninstalled Only] [Installed] [Vaults & Dating] [All] -->
+        <!-- Primary Filter Tabs: [Whole Uninstalled] [Unknown/Sideloaded] [Background] [Installed] [All] -->
         <com.google.android.material.tabs.TabLayout
             android:id="@+id/tabLayoutFilter"
             android:layout_width="match_parent"
@@ -446,8 +490,117 @@
             app:tabIndicatorColor="@color/primary"
             app:tabSelectedTextColor="@color/white"
             app:tabTextColor="@color/text_secondary"
-            app:tabMode="auto"
-            app:tabGravity="fill" />
+            app:tabMode="scrollable"
+            app:tabGravity="start" />
+
+        <!-- Installer Origin Categorizer Chips (Play Store, Chrome, WhatsApp, Telegram, APK, Unknown, OEM, Shell) -->
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:scrollbars="none"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="2dp">
+
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/chipGroupOriginCategorizer"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                app:singleSelection="true">
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipOriginAll"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checked="true"
+                    android:text="All Origins"
+                    android:textColor="@color/white"
+                    android:textSize="11sp"
+                    app:chipBackgroundColor="@color/bg_chip" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipOriginUnknown"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="❓ Unknown / Deleted"
+                    android:textColor="@color/white"
+                    android:textSize="11sp"
+                    app:chipBackgroundColor="@color/bg_chip" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipOriginPlay"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="🛡️ Play Store"
+                    android:textColor="@color/white"
+                    android:textSize="11sp"
+                    app:chipBackgroundColor="@color/bg_chip" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipOriginChrome"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="🌐 Chrome Side"
+                    android:textColor="@color/white"
+                    android:textSize="11sp"
+                    app:chipBackgroundColor="@color/bg_chip" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipOriginWhatsapp"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="💬 WhatsApp Side"
+                    android:textColor="@color/white"
+                    android:textSize="11sp"
+                    app:chipBackgroundColor="@color/bg_chip" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipOriginTelegram"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="✈️ Telegram Side"
+                    android:textColor="@color/white"
+                    android:textSize="11sp"
+                    app:chipBackgroundColor="@color/bg_chip" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipOriginApk"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="📦 APK Installer"
+                    android:textColor="@color/white"
+                    android:textSize="11sp"
+                    app:chipBackgroundColor="@color/bg_chip" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipOriginOem"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="🏪 OEM Store"
+                    android:textColor="@color/white"
+                    android:textSize="11sp"
+                    app:chipBackgroundColor="@color/bg_chip" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipOriginShell"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="⚡ Shell / ADB"
+                    android:textColor="@color/white"
+                    android:textSize="11sp"
+                    app:chipBackgroundColor="@color/bg_chip" />
+            </com.google.android.material.chip.ChipGroup>
+        </HorizontalScrollView>
 
         <!-- Search Bar -->
         <FrameLayout
@@ -455,15 +608,15 @@
             android:layout_height="wrap_content"
             android:paddingStart="12dp"
             android:paddingEnd="12dp"
-            android:paddingTop="6dp"
+            android:paddingTop="4dp"
             android:paddingBottom="8dp">
 
             <EditText
                 android:id="@+id/etSearch"
                 android:layout_width="match_parent"
-                android:layout_height="42dp"
+                android:layout_height="40dp"
                 android:background="@drawable/bg_search_field"
-                android:hint="Search package or app name…"
+                android:hint="Search app, package, or origin (chrome, whatsapp, unknown)…"
                 android:textColorHint="@color/text_muted"
                 android:textColor="@color/white"
                 android:textSize="13sp"
@@ -500,6 +653,7 @@
                 android:layout_gravity="center"
                 android:gravity="center"
                 android:orientation="vertical"
+                android:padding="24dp"
                 android:visibility="gone">
 
                 <TextView
@@ -514,7 +668,8 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="No uninstalled apps found in this timeframe."
+                    android:gravity="center"
+                    android:text="No uninstalled apps found."
                     android:textColor="@color/text_secondary"
                     android:textSize="14sp" />
             </LinearLayout>

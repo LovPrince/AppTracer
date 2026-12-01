@@ -16,7 +16,7 @@ import com.princeyy.ghosttracker.util.KnownAppsCatalog
  *
  * When ANY app is uninstalled on the device, Android broadcasts ACTION_PACKAGE_REMOVED.
  * We catch this instantly and:
- *   1. Save it to a persistent "recently_uninstalled" log
+ *   1. Save it (with its cached app label and installer source) to a persistent uninstall log
  *   2. Post an immediate forensic notification alert to user
  *
  * Developed by Princeyy
@@ -36,23 +36,36 @@ class PackageUninstallReceiver : BroadcastReceiver() {
         val packageName = intent.data?.schemeSpecificPart ?: return
         if (packageName.isBlank() || packageName == context.packageName) return
 
-        // Try to get the friendly name from the installed cache (we stored it before removal)
+        // Try to get the friendly name and installer package from the installed cache
         val prefs = context.getSharedPreferences("princeyy_installed_cache", Context.MODE_PRIVATE)
-        val seenPackages = prefs.getStringSet("seen_packages", emptySet()) ?: emptySet()
+        val seenV2 = prefs.getStringSet("seen_packages_v2", emptySet()) ?: emptySet()
+        val seenV1 = prefs.getStringSet("seen_packages", emptySet()) ?: emptySet()
 
         var cachedName: String? = null
-        for (entry in seenPackages) {
+        var cachedInstaller: String = ""
+
+        for (entry in seenV2) {
             val parts = entry.split("|")
             if (parts.getOrNull(0) == packageName) {
                 cachedName = parts.getOrNull(1)
+                cachedInstaller = parts.getOrNull(3) ?: ""
                 break
             }
         }
+        if (cachedName.isNullOrBlank()) {
+            for (entry in seenV1) {
+                val parts = entry.split("|")
+                if (parts.getOrNull(0) == packageName) {
+                    cachedName = parts.getOrNull(1)
+                    break
+                }
+            }
+        }
 
-        // Also try the catalog, or derive from package name
-        val appName = when {
-            !cachedName.isNullOrBlank() -> cachedName
-            else -> KnownAppsCatalog.resolveAppName(packageName)
+        val appName = if (!cachedName.isNullOrBlank()) {
+            cachedName
+        } else {
+            KnownAppsCatalog.resolveAppName(packageName)
         }
 
         val uninstallTime = System.currentTimeMillis()
@@ -66,14 +79,14 @@ class PackageUninstallReceiver : BroadcastReceiver() {
             entry.split("|").getOrNull(0) != packageName
         }.toMutableSet()
 
-        // Format: packageName|appName|uninstallTimeMs
-        updatedLog.add("$packageName|$appName|$uninstallTime")
+        // Format: packageName|appName|uninstallTimeMs|installerPkg
+        updatedLog.add("$packageName|$appName|$uninstallTime|$cachedInstaller")
 
-        // Keep only the last 200 entries to prevent unbounded growth
-        val trimmedLog = if (updatedLog.size > 200) {
+        // Keep up to 500 entries to capture full uninstall history
+        val trimmedLog = if (updatedLog.size > 500) {
             updatedLog.sortedByDescending {
                 it.split("|").getOrNull(2)?.toLongOrNull() ?: 0L
-            }.take(200).toSet()
+            }.take(500).toSet()
         } else {
             updatedLog
         }
@@ -139,17 +152,13 @@ class PackageUninstallReceiver : BroadcastReceiver() {
 
         /**
          * Returns all uninstalled package entries from the persistent log.
-         * Format per entry: "packageName|appName|uninstallTimeMs"
+         * Format per entry: "packageName|appName|uninstallTimeMs|installerPkg"
          */
         fun getUninstallLog(context: Context): Set<String> {
             return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .getStringSet(KEY_UNINSTALLED, emptySet()) ?: emptySet()
         }
 
-        /**
-         * Remove a specific package from the uninstall log
-         * (e.g. when user manually clears it, or the app is reinstalled)
-         */
         fun removeFromLog(context: Context, packageName: String) {
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             val current = prefs.getStringSet(KEY_UNINSTALLED, emptySet()) ?: emptySet()
