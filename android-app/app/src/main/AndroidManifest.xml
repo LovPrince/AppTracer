@@ -39,7 +39,7 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:windowSoftInputMode="adjustPan">
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -57,15 +57,29 @@
             android:label="30-Day Deleted Files" />
 
         <!-- BroadcastReceiver for instant detection of uninstalled apps -->
+        <!-- Not exported: it only needs system broadcasts, and exporting it would let any app
+             forge uninstall entries / notifications. -->
         <receiver
             android:name=".receiver.PackageUninstallReceiver"
-            android:exported="true">
+            android:exported="false">
             <intent-filter>
+                <action android:name="android.intent.action.PACKAGE_ADDED" />
                 <action android:name="android.intent.action.PACKAGE_REMOVED" />
                 <action android:name="android.intent.action.PACKAGE_FULLY_REMOVED" />
                 <data android:scheme="package" />
             </intent-filter>
         </receiver>
+
+        <!-- Lets the export buttons share report files without hitting Binder size limits -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
     </application>
 
 </manifest>

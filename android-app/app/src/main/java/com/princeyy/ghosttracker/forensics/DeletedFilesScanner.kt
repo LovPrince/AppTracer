@@ -293,7 +293,18 @@ object DeletedFilesScanner {
         val safeName = "recovered_${System.currentTimeMillis()}_${item.displayName}"
         try {
             val inputStream = when {
-                item.contentUri != null -> context.contentResolver.openInputStream(item.contentUri)
+                item.contentUri != null -> {
+                    // Trashed MediaStore rows can be hidden unless explicitly included, so try
+                    // the plain URI first and fall back to one that asks for trashed items.
+                    try {
+                        context.contentResolver.openInputStream(item.contentUri)
+                    } catch (e: Exception) {
+                        val trashedUri = item.contentUri.buildUpon()
+                            .appendQueryParameter("includeTrashed", "1")
+                            .build()
+                        context.contentResolver.openInputStream(trashedUri)
+                    }
+                }
                 item.filePath != null -> FileInputStream(File(item.filePath))
                 else -> null
             } ?: return@withContext null
@@ -307,9 +318,19 @@ object DeletedFilesScanner {
                     }
                     val destUri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
                         ?: return@withContext null
-                    context.contentResolver.openOutputStream(destUri)?.use { out ->
-                        input.copyTo(out)
-                    } ?: return@withContext null
+                    val copied = try {
+                        context.contentResolver.openOutputStream(destUri)?.use { out ->
+                            input.copyTo(out)
+                            true
+                        } ?: false
+                    } catch (e: Throwable) {
+                        false
+                    }
+                    if (!copied) {
+                        // Don't leave an empty/partial file behind in Downloads
+                        try { context.contentResolver.delete(destUri, null, null) } catch (e: Throwable) { }
+                        return@withContext null
+                    }
                     return@withContext "Downloads/GhostTrack_Recovered/$safeName"
                 } else {
                     @Suppress("DEPRECATION")

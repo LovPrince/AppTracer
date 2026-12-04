@@ -10,6 +10,9 @@
     android:layout_marginEnd="12dp"
     android:layout_marginTop="6dp"
     android:layout_marginBottom="6dp"
+    android:clickable="true"
+    android:focusable="true"
+    android:foreground="?attr/selectableItemBackground"
     app:cardCornerRadius="16dp"
     app:cardElevation="2dp"
     app:cardBackgroundColor="@color/bg_card">
@@ -39,7 +42,8 @@
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:padding="6dp"
-                    android:contentDescription="App Icon"
+                    android:contentDescription="@null"
+                    android:importantForAccessibility="no"
                     android:visibility="gone" />
 
                 <TextView
@@ -62,7 +66,7 @@
 
                 <TextView
                     android:id="@+id/tvAppName"
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:maxLines="1"
@@ -73,7 +77,7 @@
 
                 <TextView
                     android:id="@+id/tvPackageName"
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="middle"
                     android:maxLines="1"
@@ -100,9 +104,9 @@
                     android:paddingTop="2dp"
                     android:paddingEnd="6dp"
                     android:paddingBottom="2dp"
-                    android:text="🔒 VAULT"
+                    android:text="BADGE"
                     android:textColor="#EF4444"
-                    android:textSize="9sp"
+                    android:textSize="10sp"
                     android:textStyle="bold"
                     android:visibility="gone" />
 
@@ -228,15 +232,18 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="🚀 First Recorded Activity:"
+                android:text="🚀 First seen:"
                 android:textColor="@color/text_muted"
                 android:textSize="11sp" />
 
             <TextView
                 android:id="@+id/tvFirstUsed"
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
                 android:text="Oct 14, 2026 at 09:30 AM"
                 android:textColor="@color/text_secondary"
                 android:textSize="11sp" />
@@ -273,7 +280,7 @@
                 android:paddingBottom="2dp"
                 android:text="🔄 RUNNING IN BG"
                 android:textColor="#38BDF8"
-                android:textSize="9sp"
+                android:textSize="10sp"
                 android:textStyle="bold"
                 android:visibility="gone" />
         </LinearLayout>

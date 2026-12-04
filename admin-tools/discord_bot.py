@@ -17,10 +17,9 @@ import os
 # ==============================================================================
 BOT_TOKEN = os.getenv("DISCORD_BOT_TOKEN", "YOUR_DISCORD_BOT_TOKEN_HERE")
 MASTER_SECRET = "PRINCEYY_GHOSTTRACK_SECRET_KEY_9928174625"
-ADMIN_USER_IDS = []  # Put your Discord User ID here (e.g. [123456789012345678]) so only YOU can generate keys!
+ADMIN_USER_IDS = []  # REQUIRED: your Discord User ID(s), e.g. [123456789012345678]. While empty, NOBODY can generate keys.
 
 intents = discord.Intents.default()
-intents.message_content = True
 bot = commands.Bot(command_prefix="!", intents=intents)
 
 # ==============================================================================
@@ -72,7 +71,7 @@ def verify_key_token(key_str: str) -> dict:
 
         now_ms = int(time.time() * 1000)
         is_expired = (expiry_ms != -1 and now_ms >= expiry_ms)
-        expiry_readable = "Lifetime" if expiry_ms == -1 else datetime.datetime.fromtimestamp(expiry_ms / 1000).strftime('%Y-%m-%d %H:%M:%S UTC')
+        expiry_readable = "Lifetime" if expiry_ms == -1 else datetime.datetime.fromtimestamp(expiry_ms / 1000, datetime.timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')
 
         return {
             "valid": True,
@@ -124,7 +123,7 @@ async def on_ready():
     scans="Scan count limit (e.g. 5, 10, 50, or unlimited)"
 )
 async def slash_gen(interaction: discord.Interaction, hwid: str, duration: str = "7d", scans: str = "unlimited"):
-    if ADMIN_USER_IDS and interaction.user.id not in ADMIN_USER_IDS:
+    if interaction.user.id not in ADMIN_USER_IDS:
         await interaction.response.send_message("❌ Unauthorized: Only Princeyy can generate license keys!", ephemeral=True)
         return
 
@@ -186,7 +185,7 @@ async def slash_verify(interaction: discord.Interaction, key: str):
 @bot.tree.command(name="trial", description="Issue a quick 24-hour trial key for a user")
 @app_commands.describe(hwid="User's Device HWID")
 async def slash_trial(interaction: discord.Interaction, hwid: str):
-    if ADMIN_USER_IDS and interaction.user.id not in ADMIN_USER_IDS:
+    if interaction.user.id not in ADMIN_USER_IDS:
         await interaction.response.send_message("❌ Unauthorized: Only Princeyy can issue trial keys!", ephemeral=True)
         return
 

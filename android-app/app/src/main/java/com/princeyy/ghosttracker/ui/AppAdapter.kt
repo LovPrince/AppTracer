@@ -181,10 +181,11 @@ class AppAdapter(
 
             // Background process badge
             if (item.isCurrentlyRunningBackground) {
-                tvBackgroundBadge.text = if (item.backgroundDetail?.contains("Foreground Service") == true) {
-                    "🔄 ACTIVE BG SVC"
-                } else {
-                    "🔄 RUNNING IN BG"
+                val detail = item.backgroundDetail.orEmpty()
+                tvBackgroundBadge.text = when {
+                    detail.startsWith("Active Foreground Service") -> "🔄 ACTIVE BG SVC"
+                    detail.contains("recent", ignoreCase = true) -> "🔄 RECENT BG"
+                    else -> "🔄 IN MEMORY"
                 }
                 tvBackgroundBadge.visibility = View.VISIBLE
             } else {

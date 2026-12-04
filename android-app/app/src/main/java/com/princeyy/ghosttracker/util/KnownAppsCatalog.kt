@@ -90,6 +90,13 @@ object KnownAppsCatalog {
         "org.videolan.vlc" to "VLC Player"
     )
 
+    private val MODDED_APP_PACKAGES = setOf(
+        "com.gbwhatsapp",
+        "com.whatsapp.plus",
+        "com.fmwhatsapp",
+        "com.yowhatsapp"
+    )
+
     fun resolveAppName(packageName: String): String {
         KNOWN_PACKAGES[packageName]?.let { return it }
 
@@ -259,7 +266,9 @@ object KnownAppsCatalog {
         val lower = packageName.lowercase()
 
         // 1. Android Shell & ADB commands
-        if (packageName == "com.android.shell" || lower.contains("shell")) {
+        // Exact match only: substring "shell" also matches harmless system packages
+        // (e.g. com.android.wm.shell, various launcher/overlay packages).
+        if (packageName == "com.android.shell") {
             return AppCategory.SYSTEM_SHELL
         }
 
@@ -281,7 +290,9 @@ object KnownAppsCatalog {
         }
 
         // 3. Sideloaded / Unknown APKs
-        if (isSideloaded || lower.contains("gbwhatsapp") || lower.contains("plus") || lower.contains("mod")) {
+        // Known WhatsApp mods by exact package. (Matching the substrings "plus"/"mod" flagged
+        // OnePlus system apps, modem services, Google modules, etc.)
+        if (isSideloaded || lower in MODDED_APP_PACKAGES) {
             return AppCategory.SIDELOADED_APK
         }
 

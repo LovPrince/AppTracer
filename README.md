@@ -76,4 +76,12 @@ Princeyy-App-Ghost-Tracker/
 
 Engineered and Designed with passion by **Princeyy**.
 Protected by Princeyy CryptoVault & HWID licensing.
-All usage forensics are processed strictly on-device without external telemetry.
+Forensic scans are computed on-device. Nothing is uploaded automatically. The only network
+features are buttons the user taps: the license request (sends Device ID, phone model and the
+Discord name typed in) and the optional "Send audit summary" (shows exactly what is sent and
+asks for confirmation first).
+
+### Build-time secrets
+The Discord webhook is no longer in the source. Provide `DISCORD_WEBHOOK_URL` (and optionally
+`DISCORD_INVITE_URL`) as environment variables / GitHub Actions secrets, or in
+`android-app/local.properties`. If blank, those buttons are simply disabled.

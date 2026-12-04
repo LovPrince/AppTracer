@@ -24,8 +24,8 @@
 
             <ImageButton
                 android:id="@+id/btnBackDeleted"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:src="@drawable/ic_arrow_back"
                 app:tint="@color/white"
@@ -57,7 +57,7 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnRescanDeleted"
                 android:layout_width="wrap_content"
-                android:layout_height="36dp"
+                android:layout_height="48dp"
                 android:backgroundTint="@color/primary"
                 android:text="Scan"
                 android:textAllCaps="false"
@@ -135,7 +135,7 @@
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnGrantMediaPerm"
                     android:layout_width="wrap_content"
-                    android:layout_height="38dp"
+                    android:layout_height="48dp"
                     android:layout_marginTop="10dp"
                     android:backgroundTint="@color/ghost_red"
                     android:text="Enable Files Access"

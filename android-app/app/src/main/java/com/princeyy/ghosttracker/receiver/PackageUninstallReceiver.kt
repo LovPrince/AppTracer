@@ -25,6 +25,15 @@ class PackageUninstallReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action
+
+        // New installs: remember the label + installer NOW, so that if the app is uninstalled
+        // before GhostTrack is opened again we still know what it was and where it came from.
+        if (action == Intent.ACTION_PACKAGE_ADDED) {
+            val added = intent.data?.schemeSpecificPart ?: return
+            if (added.isNotBlank() && added != context.packageName) snapshotPackage(context, added)
+            return
+        }
+
         if (action != Intent.ACTION_PACKAGE_REMOVED && action != Intent.ACTION_PACKAGE_FULLY_REMOVED) {
             return
         }
@@ -80,7 +89,7 @@ class PackageUninstallReceiver : BroadcastReceiver() {
         }.toMutableSet()
 
         // Format: packageName|appName|uninstallTimeMs|installerPkg
-        updatedLog.add("$packageName|$appName|$uninstallTime|$cachedInstaller")
+        updatedLog.add("$packageName|${appName.replace("|", " ")}|$uninstallTime|$cachedInstaller")
 
         // Keep up to 500 entries to capture full uninstall history
         val trimmedLog = if (updatedLog.size > 500) {
@@ -91,10 +100,38 @@ class PackageUninstallReceiver : BroadcastReceiver() {
             updatedLog
         }
 
-        uninstallPrefs.edit().putStringSet(KEY_UNINSTALLED, trimmedLog).apply()
+        // commit(): the process can be killed right after onReceive returns
+        uninstallPrefs.edit().putStringSet(KEY_UNINSTALLED, trimmedLog).commit()
 
         // Dispatch instant forensic notification
         showUninstallNotification(context, appName, packageName)
+    }
+
+    private fun snapshotPackage(context: Context, packageName: String) {
+        try {
+            val pm = context.packageManager
+            val info = pm.getApplicationInfo(packageName, 0)
+            val label = pm.getApplicationLabel(info).toString().replace("|", " ")
+            val installer = try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    val src = pm.getInstallSourceInfo(packageName)
+                    src.installingPackageName ?: src.initiatingPackageName ?: src.originatingPackageName
+                } else {
+                    @Suppress("DEPRECATION")
+                    pm.getInstallerPackageName(packageName)
+                }
+            } catch (e: Throwable) {
+                null
+            } ?: ""
+
+            val prefs = context.getSharedPreferences("princeyy_installed_cache", Context.MODE_PRIVATE)
+            val current = prefs.getStringSet("seen_packages_v2", emptySet()) ?: emptySet()
+            val updated = current.filter { it.substringBefore("|") != packageName }.toMutableSet()
+            updated.add("$packageName|$label|${System.currentTimeMillis()}|$installer")
+            prefs.edit().putStringSet("seen_packages_v2", updated).commit()
+        } catch (e: Throwable) {
+            // Best effort only
+        }
     }
 
     private fun showUninstallNotification(context: Context, appName: String, packageName: String) {
@@ -126,7 +163,7 @@ class PackageUninstallReceiver : BroadcastReceiver() {
             } else null
 
             val notification = NotificationCompat.Builder(context, channelId)
-                .setSmallIcon(R.mipmap.ic_launcher)
+                .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle("👻 Ghost App Detected: $appName")
                 .setContentText("Package $packageName was just uninstalled.")
                 .setStyle(

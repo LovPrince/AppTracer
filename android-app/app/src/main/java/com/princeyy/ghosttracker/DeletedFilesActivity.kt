@@ -30,6 +30,9 @@ import kotlinx.coroutines.launch
 class DeletedFilesActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityDeletedFilesBinding
+    private var scanJob: kotlinx.coroutines.Job? = null
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private val legacyStoragePermLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -61,7 +64,11 @@ class DeletedFilesActivity : AppCompatActivity() {
                 )
                 startActivity(intent)
             } catch (e: Exception) {
-                startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                try {
+                    startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                } catch (e2: Exception) {
+                    android.widget.Toast.makeText(this, "Open Settings → Apps → Special access → All files access", android.widget.Toast.LENGTH_LONG).show()
+                }
             }
         } else {
             legacyStoragePermLauncher.launch(Manifest.permission.READ_EXTERNAL_STORAGE)
@@ -69,11 +76,15 @@ class DeletedFilesActivity : AppCompatActivity() {
     }
 
     private fun scanDeletedFiles() {
+        // Cancel any scan still running: onResume + permission callback + Rescan could overlap
+        // and each one appended its own cards, producing duplicated results.
+        scanJob?.cancel()
         val hasPerm = DeletedFilesScanner.hasRequiredFilePermission(this)
         binding.cardMediaPermWarning.isVisible = !hasPerm
         if (!hasPerm) {
             binding.tvDeletedStatus.text = "Waiting for All Files Access permission to inspect 30-day trashed files."
             binding.layoutDeletedResults.removeAllViews()
+            binding.progressDeleted.isVisible = false
             return
         }
 
@@ -81,7 +92,7 @@ class DeletedFilesActivity : AppCompatActivity() {
         binding.tvDeletedStatus.text = "Scanning last 30 days of trashed Documents, APKs, ZIPs & .Trash folders…"
         binding.layoutDeletedResults.removeAllViews()
 
-        lifecycleScope.launch {
+        scanJob = lifecycleScope.launch {
             val summary = DeletedFilesScanner.scanLast30Days(this@DeletedFilesActivity)
             binding.progressDeleted.isVisible = false
 
@@ -98,7 +109,7 @@ class DeletedFilesActivity : AppCompatActivity() {
                     text = "No recoverable trashed files (PDF, APK, ZIP, Docs, etc.) found in .Trash / MediaStore Trash within the last 30 days.\n\nNote: If Trash was permanently emptied, local recovery on encrypted flash storage is blocked by OS encryption — check Google Drive / cloud backups."
                     setTextColor(ContextCompat.getColor(this@DeletedFilesActivity, R.color.text_secondary))
                     textSize = 12f
-                    setPadding(32, 32, 32, 32)
+                    setPadding(dp(14), dp(14), dp(14), dp(14))
                     setBackgroundResource(R.drawable.bg_rounded_card)
                 }
                 binding.layoutDeletedResults.addView(emptyTv)
@@ -114,12 +125,12 @@ class DeletedFilesActivity : AppCompatActivity() {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundResource(R.drawable.bg_rounded_card)
-            setPadding(32, 24, 32, 24)
+            setPadding(dp(14), dp(10), dp(14), dp(10))
             val lp = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
-            lp.bottomMargin = 14
+            lp.bottomMargin = dp(10)
             layoutParams = lp
         }
 
@@ -140,7 +151,7 @@ class DeletedFilesActivity : AppCompatActivity() {
             text = "${item.sourceType} • ${DeletedFilesScanner.formatSize(item.sizeBytes)}\nDeleted/Modified: ${FormatUtils.formatExactDateTime(item.timestampMs)}$expNote"
             setTextColor(ContextCompat.getColor(this@DeletedFilesActivity, R.color.text_secondary))
             textSize = 11f
-            setPadding(0, 6, 0, 10)
+            setPadding(0, dp(3), 0, dp(6))
         }
 
         val btnRecover = Button(this).apply {

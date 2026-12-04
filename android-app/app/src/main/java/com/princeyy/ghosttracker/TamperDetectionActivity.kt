@@ -56,8 +56,9 @@ class TamperDetectionActivity : AppCompatActivity() {
                 renderReport(report)
             } catch (e: Throwable) {
                 binding.progressBarTamper.isVisible = false
-                binding.tvVerdictTitle.text = "Scan Completed"
-                binding.tvVerdictSubtitle.text = "Forensic integrity check finished."
+                binding.tvVerdictEmoji.text = "⚠️"
+                binding.tvVerdictTitle.text = "Scan could not finish"
+                binding.tvVerdictSubtitle.text = "Something went wrong (${e.message ?: e.javaClass.simpleName}). Pull back and try again."
             }
         }
     }
@@ -137,7 +138,7 @@ class TamperDetectionActivity : AppCompatActivity() {
                     text = "• $detail"
                     textSize = 11f
                     setTextColor(ContextCompat.getColor(this@TamperDetectionActivity, R.color.text_secondary))
-                    setPadding(0, 4, 0, 0)
+                    setPadding(0, dp(2), 0, 0)
                 }
                 binding.layoutBootloaderSignals.addView(tv)
             }
@@ -171,7 +172,7 @@ class TamperDetectionActivity : AppCompatActivity() {
                     text = "• $signal"
                     textSize = 11f
                     setTextColor(ContextCompat.getColor(this@TamperDetectionActivity, R.color.text_secondary))
-                    setPadding(0, 4, 0, 0)
+                    setPadding(0, dp(2), 0, 0)
                 }
                 binding.layoutDangerousProps.addView(tv)
             }
@@ -202,7 +203,7 @@ class TamperDetectionActivity : AppCompatActivity() {
                         LinearLayout.LayoutParams.MATCH_PARENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT
                     )
-                    lp.topMargin = 6
+                    lp.topMargin = dp(4)
                     layoutParams = lp
                 }
                 binding.layoutFactoryResetSignals.addView(tv)
@@ -234,19 +235,19 @@ class TamperDetectionActivity : AppCompatActivity() {
                         LinearLayout.LayoutParams.MATCH_PARENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT
                     )
-                    lp.topMargin = 4
+                    lp.topMargin = dp(2)
                     layoutParams = lp
                 }
 
                 val wrapper = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     setBackgroundResource(R.drawable.bg_card_ghost)
-                    setPadding(32, 24, 32, 24)
+                    setPadding(dp(14), dp(10), dp(14), dp(10))
                     val lp = LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT
                     )
-                    lp.bottomMargin = 10
+                    lp.bottomMargin = dp(8)
                     layoutParams = lp
                     addView(tv1)
                     addView(tv2)
@@ -264,8 +265,14 @@ class TamperDetectionActivity : AppCompatActivity() {
         )
     }
 
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
     private fun exportReport() {
         val r = lastReport
+        if (r == null) {
+            android.widget.Toast.makeText(this, "Wait for the scan to finish first.", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
         val sb = StringBuilder()
         sb.appendLine("═══════════════════════════════════════════")
         sb.appendLine("    GHOSTTRACK TAMPER DETECTION REPORT     ")

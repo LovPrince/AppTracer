@@ -13,6 +13,8 @@ import android.provider.Settings
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.LayoutInflater
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
@@ -21,7 +23,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.core.view.isVisible
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.bottomsheet.BottomSheetDialog
@@ -35,9 +39,11 @@ import com.princeyy.ghosttracker.model.AppUsageInfo
 import com.princeyy.ghosttracker.model.InstallerOrigin
 import com.princeyy.ghosttracker.ui.AppAdapter
 import com.princeyy.ghosttracker.util.FormatUtils
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.util.concurrent.TimeUnit
 
 /**
@@ -57,6 +63,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private lateinit var analyzer: UsageAnalyzer
     private lateinit var adapter: AppAdapter
+    private lateinit var vm: ScanViewModel
+    private var scanJob: Job? = null
 
     private var currentFilterMode = AppAdapter.FilterMode.UNINSTALLED_ONLY
     private var currentOriginFilter: InstallerOrigin? = null
@@ -75,7 +83,12 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        vm = ViewModelProvider(this)[ScanViewModel::class.java]
         analyzer = UsageAnalyzer(this)
+
+        // Restore the previous result after rotation etc. instead of scanning (and paying) again
+        currentDataset = vm.dataset
+        currentTimeWindowDays = vm.timeWindowDays
 
         setupRecyclerView()
         setupTabs()
@@ -85,11 +98,39 @@ class MainActivity : AppCompatActivity() {
         setupActions()
         setupLicenseGate()
         requestNotificationPermissionIfNeeded()
+
+        if (vm.loaded) {
+            syncTimeChipSelection()
+            adapter.setData(currentDataset)
+            updateDashboard(currentDataset)
+            updateOriginChipCounts()
+            applyFilter()
+        }
     }
 
     override fun onResume() {
         super.onResume()
+        // NOTE: resuming must never start a scan by itself. The old code re-scanned (and used
+        // up one license scan) every time you came back from a dialog, the share sheet,
+        // another screen or another app.
         checkLicenseAndProceed()
+    }
+
+    private fun syncTimeChipSelection() {
+        val id = when (currentTimeWindowDays) {
+            30 -> R.id.chip30d
+            7 -> R.id.chip7d
+            1 -> R.id.chip24h
+            else -> R.id.chipWholeHistory
+        }
+        binding.chipGroupTimeRange.check(id)
+    }
+
+    private fun hideKeyboard() {
+        val view = currentFocus ?: return
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+        imm?.hideSoftInputFromWindow(view.windowToken, 0)
+        view.clearFocus()
     }
 
     private fun requestNotificationPermissionIfNeeded() {
@@ -128,19 +169,36 @@ class MainActivity : AppCompatActivity() {
         btnCopy.setOnClickListener {
             val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             clipboard.setPrimaryClip(ClipData.newPlainText("Device HWID", hwid))
-            Toast.makeText(this, "Device HWID copied! Send it to Princeyy.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Device ID copied! Send it to Princeyy.", Toast.LENGTH_SHORT).show()
         }
 
         btnDiscord.setOnClickListener {
             val tag = etDiscord.text.toString().trim()
+            btnDiscord.isEnabled = false
             lifecycleScope.launch {
                 val sentWebhook = DiscordNotifier.sendDiscordWebhookRequest(hwid, tag, "Standard Access")
-                if (!sentWebhook) {
-                    DiscordNotifier.openDiscord(this@MainActivity)
-                } else {
-                    Toast.makeText(this@MainActivity, "Access request dispatched to Princeyy on Discord!", Toast.LENGTH_LONG).show()
+                btnDiscord.isEnabled = true
+                when {
+                    sentWebhook -> Toast.makeText(
+                        this@MainActivity,
+                        "Access request sent to Princeyy!",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    DiscordNotifier.openDiscord(this@MainActivity) -> Unit
+                    else -> Toast.makeText(
+                        this@MainActivity,
+                        "Couldn't send the request. Copy your Device ID and send it to Princeyy directly.",
+                        Toast.LENGTH_LONG
+                    ).show()
                 }
             }
+        }
+
+        etKey.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_DONE) {
+                btnActivate.performClick()
+                true
+            } else false
         }
 
         btnActivate.setOnClickListener {
@@ -150,6 +208,7 @@ class MainActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
 
+            hideKeyboard()
             when (val result = LicenseManager.activateKey(this, key)) {
                 is LicenseManager.ActivationResult.Success -> {
                     Toast.makeText(this, "🎉 Activated! Welcome to GhostTrack VIP.", Toast.LENGTH_LONG).show()
@@ -209,11 +268,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupTabs() {
-        binding.tabLayoutFilter.addTab(binding.tabLayoutFilter.newTab().setText("👻 Whole Uninstalled (0)"))
-        binding.tabLayoutFilter.addTab(binding.tabLayoutFilter.newTab().setText("❓ Unknown / Sideload (0)"))
+        binding.tabLayoutFilter.addTab(binding.tabLayoutFilter.newTab().setText("👻 Uninstalled (0)"))
+        binding.tabLayoutFilter.addTab(binding.tabLayoutFilter.newTab().setText("❓ Unknown (0)"))
         binding.tabLayoutFilter.addTab(binding.tabLayoutFilter.newTab().setText("🔄 Background (0)"))
         binding.tabLayoutFilter.addTab(binding.tabLayoutFilter.newTab().setText("📱 Installed (0)"))
-        binding.tabLayoutFilter.addTab(binding.tabLayoutFilter.newTab().setText("All Apps (0)"))
+        binding.tabLayoutFilter.addTab(binding.tabLayoutFilter.newTab().setText("All (0)"))
 
         binding.tabLayoutFilter.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
             override fun onTabSelected(tab: TabLayout.Tab?) {
@@ -257,8 +316,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setTimeWindow(days: Int) {
+        // Tapping the range that is already shown must not cost another scan
+        if (days == currentTimeWindowDays && vm.loaded) return
+        val previous = currentTimeWindowDays
         currentTimeWindowDays = days
-        performForensicScan()
+        if (!performForensicScan()) {
+            // Scan was refused (license / permission / busy): put the chips back
+            currentTimeWindowDays = previous
+            syncTimeChipSelection()
+        }
     }
 
     private fun setupSearch() {
@@ -270,6 +336,12 @@ class MainActivity : AppCompatActivity() {
             }
             override fun afterTextChanged(s: Editable?) {}
         })
+        binding.etSearch.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+                hideKeyboard()
+                true
+            } else false
+        }
     }
 
     private fun setupActions() {
@@ -294,7 +366,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.btnSyncDiscord.setOnClickListener {
-            syncForensicsToDiscord(isManual = true)
+            confirmAndSyncToDiscord()
         }
 
         binding.cardShellDetection.setOnClickListener {
@@ -318,11 +390,12 @@ class MainActivity : AppCompatActivity() {
     private fun checkPermissionAndScan() {
         val hasPermission = analyzer.hasUsagePermission()
         binding.cardPermissionWarning.isVisible = !hasPermission
-        if (hasPermission) {
-            performForensicScan()
-        } else {
+        if (!hasPermission) {
             binding.progressBar.isVisible = false
             binding.swipeRefresh.isRefreshing = false
+        } else if (!vm.loaded) {
+            // First scan only (or first scan after the permission was just granted)
+            performForensicScan()
         }
     }
 
@@ -333,24 +406,41 @@ class MainActivity : AppCompatActivity() {
             }
             startActivity(intent)
         } catch (e: Exception) {
-            startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+            try {
+                startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+            } catch (e2: Exception) {
+                Toast.makeText(this, "Open Settings → Apps → Special access → Usage access", Toast.LENGTH_LONG).show()
+            }
         }
     }
 
-    private fun performForensicScan() {
+    /**
+     * @return true if a scan was actually started.
+     */
+    private fun performForensicScan(): Boolean {
+        if (scanJob?.isActive == true) {
+            // A scan is already running: don't start (and pay for) a second one
+            binding.swipeRefresh.isRefreshing = false
+            return false
+        }
+
         if (!LicenseManager.isAccessAllowed(this)) {
+            binding.swipeRefresh.isRefreshing = false
             showLicenseLockScreen()
             Toast.makeText(this, "🔒 Your license time or scan limit has expired! Contact Princeyy.", Toast.LENGTH_LONG).show()
-            return
+            return false
         }
 
         if (!analyzer.hasUsagePermission()) {
+            binding.swipeRefresh.isRefreshing = false
             binding.cardPermissionWarning.isVisible = true
-            return
+            return false
         }
 
         LicenseManager.recordUsage(this)
         updateLicenseStatusBanner()
+        vm.loaded = true
+        vm.timeWindowDays = currentTimeWindowDays
 
         binding.progressBar.isVisible = true
         val endTime = System.currentTimeMillis()
@@ -360,25 +450,24 @@ class MainActivity : AppCompatActivity() {
             endTime - TimeUnit.DAYS.toMillis(currentTimeWindowDays.toLong())
         }
 
-        lifecycleScope.launch {
+        scanJob = lifecycleScope.launch {
             try {
                 val results = analyzer.analyzeAppUsage(startTime, endTime)
                 currentDataset = results
+                vm.dataset = results
                 adapter.setData(results)
 
                 updateDashboard(results)
                 updateOriginChipCounts()
                 applyFilter()
-
-                // Auto Discord Webhook Audit Sync
-                syncForensicsToDiscord(isManual = false)
             } catch (e: Exception) {
-                Toast.makeText(this@MainActivity, "Scan error: ${e.message}", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@MainActivity, "Scan error: ${e.message}", Toast.LENGTH_LONG).show()
             } finally {
                 binding.progressBar.isVisible = false
                 binding.swipeRefresh.isRefreshing = false
             }
         }
+        return true
     }
 
     private fun updateDashboard(results: List<AppUsageInfo>) {
@@ -398,8 +487,8 @@ class MainActivity : AppCompatActivity() {
         binding.tvInstalledCount.text = active.size.toString()
         binding.tvActiveTime.text = "${FormatUtils.formatDuration(activeFgTotal)} screen time"
 
-        binding.tabLayoutFilter.getTabAt(0)?.text = "👻 Whole Uninstalled (${ghosts.size})"
-        binding.tabLayoutFilter.getTabAt(1)?.text = "❓ Unknown / Sideload (${unknownAndSideloaded.size})"
+        binding.tabLayoutFilter.getTabAt(0)?.text = "👻 Uninstalled (${ghosts.size})"
+        binding.tabLayoutFilter.getTabAt(1)?.text = "❓ Unknown (${unknownAndSideloaded.size})"
         binding.tabLayoutFilter.getTabAt(2)?.text = "🔄 Background (${background.size})"
         binding.tabLayoutFilter.getTabAt(3)?.text = "📱 Installed (${active.size})"
         binding.tabLayoutFilter.getTabAt(4)?.text = "All (${results.size})"
@@ -408,9 +497,9 @@ class MainActivity : AppCompatActivity() {
         val shellApp = results.find { it.packageName == "com.android.shell" }
         if (shellApp != null) {
             binding.cardShellDetection.isVisible = true
-            binding.tvShellWarningTitle.text = "⚡ com.android.shell (ADB) Activity Logged!"
+            binding.tvShellWarningTitle.text = "com.android.shell activity logged"
             binding.tvShellWarningSubtitle.text = shellApp.shellTriggerCorrelation
-                ?: "Privileged shell commands executed via USB or wireless terminal"
+                ?: "Shell activity was recorded on this device. Tap for what that can mean."
         } else {
             binding.cardShellDetection.isVisible = false
         }
@@ -429,14 +518,14 @@ class MainActivity : AppCompatActivity() {
 
         fun countOrigin(origin: InstallerOrigin) = baseList.count { it.installerOrigin == origin }
 
-        binding.chipOriginAll.text = "All Origins (${baseList.size})"
-        binding.chipOriginUnknown.text = "❓ Unknown / Deleted (${countOrigin(InstallerOrigin.UNKNOWN_ORIGIN)})"
+        binding.chipOriginAll.text = "All origins (${baseList.size})"
+        binding.chipOriginUnknown.text = "❓ Unknown (${countOrigin(InstallerOrigin.UNKNOWN_ORIGIN)})"
         binding.chipOriginPlay.text = "🛡️ Play Store (${countOrigin(InstallerOrigin.PLAY_STORE)})"
-        binding.chipOriginChrome.text = "🌐 Chrome Side (${countOrigin(InstallerOrigin.CHROME_SIDELOAD)})"
-        binding.chipOriginWhatsapp.text = "💬 WhatsApp Side (${countOrigin(InstallerOrigin.WHATSAPP_SIDELOAD)})"
-        binding.chipOriginTelegram.text = "✈️ Telegram Side (${countOrigin(InstallerOrigin.TELEGRAM_SIDELOAD)})"
-        binding.chipOriginApk.text = "📦 APK Installer (${countOrigin(InstallerOrigin.PACKAGE_INSTALLER)})"
-        binding.chipOriginOem.text = "🏪 OEM Store (${countOrigin(InstallerOrigin.OEM_STORE)})"
+        binding.chipOriginChrome.text = "🌐 Browser (${countOrigin(InstallerOrigin.CHROME_SIDELOAD)})"
+        binding.chipOriginWhatsapp.text = "💬 WhatsApp (${countOrigin(InstallerOrigin.WHATSAPP_SIDELOAD)})"
+        binding.chipOriginTelegram.text = "✈️ Telegram (${countOrigin(InstallerOrigin.TELEGRAM_SIDELOAD)})"
+        binding.chipOriginApk.text = "📦 APK installer (${countOrigin(InstallerOrigin.PACKAGE_INSTALLER)})"
+        binding.chipOriginOem.text = "🏪 OEM store (${countOrigin(InstallerOrigin.OEM_STORE)})"
         binding.chipOriginShell.text = "⚡ Shell / ADB (${countOrigin(InstallerOrigin.SYSTEM_SHELL)})"
     }
 
@@ -504,6 +593,8 @@ class MainActivity : AppCompatActivity() {
         val dialog = BottomSheetDialog(this)
         val view = LayoutInflater.from(this).inflate(R.layout.dialog_app_detail, null)
         dialog.setContentView(view)
+        dialog.behavior.skipCollapsed = true
+        dialog.behavior.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
 
         val tvAppName = view.findViewById<TextView>(R.id.tvDetailAppName)
         val tvPackage = view.findViewById<TextView>(R.id.tvDetailPackage)
@@ -513,6 +604,7 @@ class MainActivity : AppCompatActivity() {
         val tvSessions = view.findViewById<TextView>(R.id.tvDetailSessions)
         val tvAvgSession = view.findViewById<TextView>(R.id.tvDetailAvgSession)
         val tvLastUsed = view.findViewById<TextView>(R.id.tvDetailLastUsed)
+        val tvLastUsedLabel = view.findViewById<TextView>(R.id.tvDetailLastUsedLabel)
         val tvFirstUsed = view.findViewById<TextView>(R.id.tvDetailFirstUsed)
         val btnPlayStore = view.findViewById<Button>(R.id.btnOpenPlayStore)
         val btnCopy = view.findViewById<Button>(R.id.btnCopySummary)
@@ -526,7 +618,11 @@ class MainActivity : AppCompatActivity() {
             "\n🔄 ${item.backgroundDetail}"
         } else ""
         tvCategory.text = "${item.installerOrigin.chipLabel} • ${item.installerSourceLabel}$bgNote"
-        tvCategory.setTextColor(android.graphics.Color.parseColor(item.category.colorHex))
+        try {
+            tvCategory.setTextColor(android.graphics.Color.parseColor(item.category.colorHex))
+        } catch (e: IllegalArgumentException) {
+            tvCategory.setTextColor(getColor(R.color.text_secondary))
+        }
         tvCategory.isVisible = true
 
         if (item.isInstalled) {
@@ -550,8 +646,10 @@ class MainActivity : AppCompatActivity() {
         tvAvgSession.text = FormatUtils.formatDuration(item.avgSessionDurationMs)
 
         if (!item.isInstalled && item.uninstalledAtMs > 0) {
-            tvLastUsed.text = "🗑️ Uninstalled: ${FormatUtils.formatExactDateTime(item.uninstalledAtMs)}"
+            tvLastUsedLabel.text = "🗑️ Uninstalled (approx.)"
+            tvLastUsed.text = FormatUtils.formatExactDateTime(item.uninstalledAtMs)
         } else {
+            tvLastUsedLabel.text = "📅 Last used"
             tvLastUsed.text = FormatUtils.formatExactDateTime(item.lastTimeUsed)
         }
         tvFirstUsed.text = FormatUtils.formatExactDateTime(item.firstTimeStamp)
@@ -584,10 +682,13 @@ class MainActivity : AppCompatActivity() {
 
         btnPlayStore.setOnClickListener {
             try {
-                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=${item.packageName}"))
-                startActivity(intent)
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=${item.packageName}")))
             } catch (e: Exception) {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=${item.packageName}")))
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=${item.packageName}")))
+                } catch (e2: Exception) {
+                    Toast.makeText(this, "No app available to open the store page", Toast.LENGTH_SHORT).show()
+                }
             }
         }
 
@@ -624,11 +725,11 @@ class MainActivity : AppCompatActivity() {
             appendLine("`com.android.shell` is Android's privileged command-line execution service (running under Linux UID 2000). It is NOT a normal user app.")
             appendLine()
             appendLine("🔍 WHY DID IT SHOW UP IN YOUR USAGE STATS?")
-            appendLine("Android records activity for `com.android.shell` whenever:")
+            appendLine("Android records activity for `com.android.shell` for several reasons, for example:")
             appendLine(" 1. A computer connected via USB ran 'adb shell' or 'adb install'.")
-            appendLine(" 2. A wireless ADB app (LADB, PdaNet) executed privileged commands without a PC.")
-            appendLine(" 3. Shizuku or Dhizuku ran privileged background APIs under shell UID 2000.")
-            appendLine(" 4. A terminal emulator (Termux) or automated script invoked shell.")
+            appendLine(" 2. A wireless ADB app (LADB, PdaNet) or Wireless debugging was used.")
+            appendLine(" 3. Shizuku or Dhizuku ran privileged APIs under shell UID 2000.")
+            appendLine(" 4. A bug report, screenshot or screen recording was taken and shared.")
             appendLine()
             if (shellApp != null) {
                 appendLine("📊 RECORDED SHELL METRICS:")
@@ -643,13 +744,13 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             appendLine()
-            appendLine("🛡️ FORENSIC VERDICT:")
-            appendLine("Elevated ADB / terminal commands or Shizuku privileged operations were executed on this device.")
+            appendLine("🛡️ WHAT THIS MEANS:")
+            appendLine("This is an indicator, not proof. It shows the shell identity was active; on its own it does not say who used it or what was run. Check the attribution above and the Root & OEM check.")
         }
 
         AlertDialog.Builder(this)
             .setTitle("⚡ com.android.shell Forensic Analysis")
-            .setMessage(message)
+            .setMessage(message.replace("`", ""))
             .setPositiveButton("Copy Analysis") { _, _ ->
                 val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 clipboard.setPrimaryClip(ClipData.newPlainText("ShellForensics", message))
@@ -662,7 +763,31 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun syncForensicsToDiscord(isManual: Boolean) {
+    private fun confirmAndSyncToDiscord() {
+        if (!DiscordNotifier.isConfigured) {
+            Toast.makeText(this, "Discord sync isn't set up in this build.", Toast.LENGTH_LONG).show()
+            return
+        }
+        if (currentDataset.isEmpty()) {
+            Toast.makeText(this, "Run a scan first.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Send audit summary?")
+            .setMessage(
+                "This sends the following to Princeyy's Discord:\n\n" +
+                    "• Device ID and phone model\n" +
+                    "• Counts of uninstalled / sideloaded / installed apps\n" +
+                    "• Names and package IDs of up to 6 uninstalled apps\n" +
+                    "• Shell activity summary (if any)\n\n" +
+                    "Nothing is sent unless you tap Send."
+            )
+            .setPositiveButton("Send") { _, _ -> syncForensicsToDiscord() }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun syncForensicsToDiscord() {
         lifecycleScope.launch {
             val hwid = LicenseManager.getDeviceHwid(this@MainActivity)
             val ghosts = currentDataset.filter { !it.isInstalled }
@@ -674,20 +799,18 @@ class MainActivity : AppCompatActivity() {
                 hwid = hwid,
                 ghostCount = ghosts.size,
                 ghostTimeFormatted = FormatUtils.formatDuration(ghostFgTotal),
-                installedCount = currentDataset.filter { it.isInstalled }.size,
+                installedCount = currentDataset.count { it.isInstalled },
                 timeWindowDays = currentTimeWindowDays,
                 sideloadedApps = sideloaded,
                 topGhosts = ghosts.take(6),
                 shellApp = shellApp
             )
 
-            if (isManual) {
-                if (sent) {
-                    Toast.makeText(this@MainActivity, "✅ Forensics audit sent to Princeyy's Discord!", Toast.LENGTH_LONG).show()
-                } else {
-                    Toast.makeText(this@MainActivity, "⚠️ Could not reach Discord webhook. Check connection.", Toast.LENGTH_LONG).show()
-                }
-            }
+            Toast.makeText(
+                this@MainActivity,
+                if (sent) "✅ Audit summary sent." else "⚠️ Could not reach Discord. Check your connection.",
+                Toast.LENGTH_LONG
+            ).show()
         }
     }
 
@@ -754,7 +877,14 @@ class MainActivity : AppCompatActivity() {
             appendLine("End of Forensic Audit • Made by Princeyy")
         }
 
-        shareTextContent(report, "Export Forensic Report (Text)")
+        shareReportFile(report, "ghosttrack_report.txt", "text/plain", "Export Forensic Report (Text)")
+    }
+
+    /** Quote a CSV cell and neutralise spreadsheet formulas coming from app names. */
+    private fun csvCell(value: String): String {
+        var v = value.replace("\r", " ").replace("\n", " ")
+        if (v.isNotEmpty() && v[0] in "=+-@\t") v = "'$v"
+        return "\"" + v.replace("\"", "\"\"") + "\""
     }
 
     private fun exportForensicReportCsv() {
@@ -763,12 +893,25 @@ class MainActivity : AppCompatActivity() {
             currentDataset.forEach { app ->
                 val status = if (app.isInstalled) "INSTALLED" else "UNINSTALLED GHOST"
                 val uninstalledStr = if (app.uninstalledAtMs > 0) FormatUtils.formatExactDateTime(app.uninstalledAtMs) else ""
-                val cleanAppName = app.appName.replace(",", " ")
-                val cleanInstaller = app.installerSourceLabel.replace(",", " ")
-                appendLine("\"$cleanAppName\",\"${app.packageName}\",\"$status\",\"${app.installerOrigin.displayName}\",\"$cleanInstaller\",${app.isCurrentlyRunningBackground},\"${FormatUtils.formatDuration(app.totalForegroundTimeMs)}\",${app.totalForegroundTimeMs},${app.sessionCount},\"${FormatUtils.formatExactDateTime(app.lastTimeUsed)}\",\"${FormatUtils.formatExactDateTime(app.firstTimeStamp)}\",\"$uninstalledStr\"")
+                appendLine(
+                    listOf(
+                        csvCell(app.appName),
+                        csvCell(app.packageName),
+                        csvCell(status),
+                        csvCell(app.installerOrigin.displayName),
+                        csvCell(app.installerSourceLabel),
+                        app.isCurrentlyRunningBackground.toString(),
+                        csvCell(FormatUtils.formatDuration(app.totalForegroundTimeMs)),
+                        app.totalForegroundTimeMs.toString(),
+                        app.sessionCount.toString(),
+                        csvCell(FormatUtils.formatExactDateTime(app.lastTimeUsed)),
+                        csvCell(FormatUtils.formatExactDateTime(app.firstTimeStamp)),
+                        csvCell(uninstalledStr)
+                    ).joinToString(",")
+                )
             }
         }
-        shareTextContent(csv, "Export Forensic Report (CSV)")
+        shareReportFile(csv, "ghosttrack_report.csv", "text/csv", "Export Forensic Report (CSV)")
     }
 
     private fun exportForensicReportJson() {
@@ -788,7 +931,7 @@ class MainActivity : AppCompatActivity() {
             obj.put("installerOrigin", app.installerOrigin.name)
             obj.put("installerSource", app.installerSourceLabel)
             obj.put("isCurrentlyRunningBackground", app.isCurrentlyRunningBackground)
-            obj.put("backgroundDetail", app.backgroundDetail)
+            obj.put("backgroundDetail", app.backgroundDetail ?: JSONObject.NULL)
             obj.put("totalForegroundTimeMs", app.totalForegroundTimeMs)
             obj.put("sessionCount", app.sessionCount)
             obj.put("lastTimeUsed", FormatUtils.formatIsoDateTime(app.lastTimeUsed))
@@ -797,28 +940,45 @@ class MainActivity : AppCompatActivity() {
                 obj.put("uninstalledAt", FormatUtils.formatIsoDateTime(app.uninstalledAtMs))
             }
             if (app.packageName == "com.android.shell") {
-                obj.put("shellTriggerCorrelation", app.shellTriggerCorrelation)
+                obj.put("shellTriggerCorrelation", app.shellTriggerCorrelation ?: JSONObject.NULL)
             }
             array.put(obj)
         }
         root.put("apps", array)
 
-        shareTextContent(root.toString(2), "Export Forensic Report (JSON)")
+        shareReportFile(root.toString(2), "ghosttrack_report.json", "application/json", "Export Forensic Report (JSON)")
     }
 
-    private fun shareTextContent(text: String, title: String) {
-        val sendIntent = Intent().apply {
-            action = Intent.ACTION_SEND
-            putExtra(Intent.EXTRA_TEXT, text)
-            type = "text/plain"
+    /**
+     * Shares a report as a file. Putting a big report into EXTRA_TEXT can crash with
+     * TransactionTooLargeException once you have a few hundred apps.
+     */
+    private fun shareReportFile(content: String, fileName: String, mime: String, title: String) {
+        try {
+            val dir = File(cacheDir, "exports").apply { mkdirs() }
+            val cutoff = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(1)
+            dir.listFiles()?.forEach { if (it.lastModified() < cutoff) it.delete() }
+
+            val file = File(dir, fileName)
+            file.writeText(content, Charsets.UTF_8)
+            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+
+            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                type = mime
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_SUBJECT, title)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(Intent.createChooser(sendIntent, title))
+        } catch (e: Exception) {
+            Toast.makeText(this, "Export failed: ${e.message}", Toast.LENGTH_LONG).show()
         }
-        startActivity(Intent.createChooser(sendIntent, title))
     }
 
     private fun showAboutPrinceyyDialog() {
         AlertDialog.Builder(this)
             .setTitle("👑 GhostTrack Forensics")
-            .setMessage("Developed and Designed by Princeyy.\n\nProtected by Princeyy CryptoVault & HWID licensing.\nAll forensics are computed completely locally on-device without any data leakage.")
+            .setMessage("Developed and designed by Princeyy.\n\nProtected by HWID licensing.\nScans run on your device. Nothing is uploaded unless you tap a Discord button and confirm (license requests send your Device ID, phone model and Discord name).")
             .setPositiveButton("Awesome", null)
             .show()
     }

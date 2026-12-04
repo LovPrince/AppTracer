@@ -8,7 +8,7 @@
 ### Option A: Open in Android Studio (Recommended)
 1. Launch **Android Studio**.
 2. Click **Open** and select the folder:
-   `c:\Users\HP\OneDrive\Desktop\Princeyy-App-Ghost-Tracker\android-app`
+   the `android-app` folder of this project
 3. Wait for Gradle sync to complete.
 4. Connect your Android phone via USB (with USB Debugging enabled) or start an Android Emulator.
 5. Click **Run (Shift + F10)** to install and launch GhostTrack on your device.

@@ -32,8 +32,10 @@ import kotlin.math.abs
  *
  * Designed and engineered by Princeyy.
  */
-class UsageAnalyzer(private val context: Context) {
+class UsageAnalyzer(appContext: Context) {
 
+    // Always the application context: this object is kept by the ViewModel / outlives Activities.
+    private val context: Context = appContext.applicationContext
     private val packageManager: PackageManager = context.packageManager
     private val usageStatsManager: UsageStatsManager? =
         context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
@@ -50,7 +52,7 @@ class UsageAnalyzer(private val context: Context) {
         private const val EVENT_USER_INTERACTION = 7
         private const val EVENT_SHORTCUT_INVOCATION = 8
         private const val EVENT_STANDBY_BUCKET_CHANGED = 11
-        private const val EVENT_NOTIFICATION_SEEN = 12
+        private const val EVENT_NOTIFICATION_SEEN = 10
         private const val EVENT_SLICE_PINNED = 14
         private const val EVENT_FOREGROUND_SERVICE_START = 19
         private const val EVENT_FOREGROUND_SERVICE_STOP = 20
@@ -134,6 +136,12 @@ class UsageAnalyzer(private val context: Context) {
                 )
             }
         } catch (e: Throwable) { }
+
+        if (installedPackageMap.isEmpty()) {
+            // Without the installed list we cannot tell installed from uninstalled; reporting
+            // everything as a "ghost" would be wrong, so fail loudly instead.
+            throw IllegalStateException("Could not read the installed app list")
+        }
 
         // Check MATCH_UNINSTALLED_PACKAGES for packages uninstalled with KEEP_DATA or residual states
         try {
@@ -418,7 +426,7 @@ class UsageAnalyzer(private val context: Context) {
             shellCorrelationExplanation = if (correlatedTriggers.isNotEmpty()) {
                 correlatedTriggers.distinct().take(4).joinToString(" • ")
             } else {
-                "Triggered via USB Debugging (PC 'adb shell' / Fastboot / Setup script)"
+                "No specific trigger identified. Usual causes: USB or wireless debugging (adb), a bug report, or a screenshot/screen-record share."
             }
         }
 
@@ -433,8 +441,8 @@ class UsageAnalyzer(private val context: Context) {
             }
             val item = accumulators.getOrPut(pkg) { PackageAccumulator(pkg) }
             if (item.cachedInstaller.isNullOrBlank()) item.cachedInstaller = rec.installerPackage
-            if (item.lastTimeUsed == 0L) item.lastTimeUsed = now
-            if (item.firstTimeStamp == Long.MAX_VALUE) item.firstTimeStamp = now
+            // Deliberately NOT setting lastTimeUsed/firstTimeStamp = now here: the package
+            // manager does not know when it was used, and "used just now" was misleading.
         }
 
         // 5. Ingest Persistent Uninstall Log (BroadcastReceiver captures)
@@ -506,12 +514,25 @@ class UsageAnalyzer(private val context: Context) {
             }
         }
 
-        // Update snapshot cache with currently installed apps and their installer origin
-        if (installedPackageMap.isNotEmpty()) {
-            val newCacheSet = installedPackageMap.map { (pkg, record) ->
-                "$pkg|${record.label}|$now|${record.installerPackage ?: ""}"
-            }.toSet()
-            snapshotPrefs.edit().putStringSet("seen_packages_v2", newCacheSet).apply()
+        // Update the snapshot cache. Installed apps are refreshed with "last seen = now".
+        // Apps that are NOT installed any more keep their old entry (frozen "last seen" time):
+        // the old code replaced the whole cache with only the installed apps, so a ghost was
+        // forgotten on the very next scan after it was first noticed.
+        run {
+            val merged = linkedMapOf<String, String>()
+            for ((pkg, record) in installedPackageMap) {
+                val cleanLabel = record.label.replace("|", " ")
+                merged[pkg] = "$pkg|$cleanLabel|$now|${record.installerPackage ?: ""}"
+            }
+            val keptGhosts = cachedV2
+                .filter { entry ->
+                    val pkg = entry.substringBefore("|")
+                    pkg.isNotBlank() && !installedPackageMap.containsKey(pkg)
+                }
+                .sortedByDescending { it.split("|").getOrNull(2)?.toLongOrNull() ?: 0L }
+                .take(500)
+            for (entry in keptGhosts) merged[entry.substringBefore("|")] = entry
+            snapshotPrefs.edit().putStringSet("seen_packages_v2", merged.values.toSet()).apply()
         }
 
         // 7. Construct final forensic AppUsageInfo list
@@ -604,12 +625,12 @@ class UsageAnalyzer(private val context: Context) {
                     // 2. Foreground Service recently executed (API 29+ system telemetry)
                     fgSvcStatTs >= now - TimeUnit.HOURS.toMillis(6) -> {
                         isBackgroundRunning = true
-                        bgDetail = "Background service active (${FormatUtils.formatRelativeTime(fgSvcStatTs)})"
+                        bgDetail = "Foreground service ran recently (${FormatUtils.formatRelativeTime(fgSvcStatTs)})"
                     }
                     // 3. Process reported directly by ActivityManager
                     liveProcessPackages.contains(packageName) -> {
                         isBackgroundRunning = true
-                        bgDetail = "Process active in memory"
+                        bgDetail = "Process found in memory"
                     }
                     // 4. Non-system user app recently active in background / notifications
                     !isSystemApp && recentEventTs >= now - TimeUnit.MINUTES.toMillis(30) -> {

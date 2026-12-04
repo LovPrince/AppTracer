@@ -30,6 +30,9 @@ jobs:
       uses: gradle/actions/setup-gradle@v3
 
     - name: Build Debug APK
+      env:
+        DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        DISCORD_INVITE_URL: ${{ secrets.DISCORD_INVITE_URL }}
       run: |
         cd android-app
         chmod +x gradlew

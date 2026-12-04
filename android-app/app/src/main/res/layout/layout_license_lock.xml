@@ -6,6 +6,8 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/bg_main"
+    android:clickable="true"
+    android:focusable="true"
     android:fillViewport="true">
 
     <LinearLayout
@@ -44,7 +46,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
             android:gravity="center"
-            android:text="This application is protected. You must obtain an authorized license key from Princeyy to unlock it."
+            android:text="This app needs a license key from Princeyy. Copy your Device ID below, send it to him, then paste the key you get back."
             android:textColor="@color/text_secondary"
             android:textSize="13sp" />
 
@@ -66,7 +68,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="YOUR DEVICE HWID (HARDWARE ID)"
+                    android:text="YOUR DEVICE ID"
                     android:textColor="@color/secondary"
                     android:textSize="11sp"
                     android:textStyle="bold"
@@ -118,7 +120,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="REQUEST APPROVAL VIA DISCORD"
+                    android:text="REQUEST ACCESS (SENDS YOUR DEVICE ID, MODEL &amp; DISCORD NAME)"
                     android:textColor="@color/princeyy_purple"
                     android:textSize="11sp"
                     android:textStyle="bold"
@@ -127,10 +129,12 @@
                 <EditText
                     android:id="@+id/etDiscordTag"
                     android:layout_width="match_parent"
-                    android:layout_height="42dp"
+                    android:layout_height="48dp"
                     android:layout_marginTop="8dp"
                     android:background="@drawable/bg_search_field"
-                    android:hint="Your Discord username (e.g. princeyy#0001)"
+                    android:hint="Your Discord username"
+                    android:importantForAutofill="no"
+                    android:maxLines="1"
                     android:textColorHint="@color/text_muted"
                     android:textColor="@color/white"
                     android:textSize="13sp"
@@ -141,10 +145,10 @@
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnRequestDiscord"
                     android:layout_width="match_parent"
-                    android:layout_height="44dp"
+                    android:layout_height="48dp"
                     android:layout_marginTop="10dp"
                     android:backgroundTint="#5865F2"
-                    android:text="💬 Contact / Request on Discord"
+                    android:text="💬 Send access request to Princeyy"
                     android:textAllCaps="false"
                     android:textColor="@color/white"
                     android:textSize="13sp"
@@ -179,17 +183,20 @@
                 <EditText
                     android:id="@+id/etLicenseKey"
                     android:layout_width="match_parent"
-                    android:layout_height="44dp"
+                    android:layout_height="48dp"
                     android:layout_marginTop="8dp"
                     android:background="@drawable/bg_search_field"
                     android:hint="Paste key: GHOST-..."
+                    android:importantForAutofill="no"
+                    android:maxLines="1"
+                    android:imeOptions="actionDone"
                     android:textColorHint="@color/text_muted"
                     android:textColor="@color/white"
                     android:textSize="12sp"
                     android:fontFamily="monospace"
                     android:paddingStart="12dp"
                     android:paddingEnd="12dp"
-                    android:inputType="text" />
+                    android:inputType="textNoSuggestions|textVisiblePassword" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnActivateKey"
@@ -211,7 +218,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
             android:gravity="center"
-            android:text="⏱️ Notice: Each key is assigned a time limit or scan limit by Princeyy. Once expired, the app automatically locks itself."
+            android:text="Each key has a time and/or scan limit. When it runs out, the app locks again."
             android:textColor="@color/text_muted"
             android:textSize="11sp" />
 

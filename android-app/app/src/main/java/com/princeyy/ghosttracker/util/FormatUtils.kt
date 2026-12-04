@@ -1,8 +1,9 @@
 package com.princeyy.ghosttracker.util
 
 import android.text.format.DateUtils
-import java.text.SimpleDateFormat
-import java.util.Date
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
@@ -13,9 +14,14 @@ import java.util.concurrent.TimeUnit
  */
 object FormatUtils {
 
-    private val DATE_FORMAT = SimpleDateFormat("MMM dd, yyyy 'at' hh:mm a", Locale.getDefault())
-    private val DATE_TIME_EXACT = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
-    private val DATE_ONLY_FORMAT = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+    // DateTimeFormatter is immutable and thread-safe (SimpleDateFormat is not, and this
+    // object is used from both the UI thread and the scan thread).
+    private val DATE_FORMAT = DateTimeFormatter.ofPattern("MMM dd, yyyy 'at' hh:mm a", Locale.getDefault())
+    private val DATE_TIME_EXACT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.US)
+    private val DATE_ONLY_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.US)
+
+    private fun format(formatter: DateTimeFormatter, timestamp: Long): String =
+        formatter.format(Instant.ofEpochMilli(timestamp).atZone(ZoneId.systemDefault()))
 
     /**
      * Formats duration in milliseconds to human-readable format:
@@ -62,7 +68,7 @@ object FormatUtils {
     fun formatExactDateTime(timestamp: Long): String {
         if (timestamp <= 0) return "Unknown"
         return try {
-            DATE_FORMAT.format(Date(timestamp))
+            format(DATE_FORMAT, timestamp)
         } catch (e: Throwable) {
             "Unknown"
         }
@@ -74,7 +80,7 @@ object FormatUtils {
     fun formatIsoDateTime(timestamp: Long): String {
         if (timestamp <= 0) return "N/A"
         return try {
-            DATE_TIME_EXACT.format(Date(timestamp))
+            format(DATE_TIME_EXACT, timestamp)
         } catch (e: Throwable) {
             "N/A"
         }
@@ -86,7 +92,7 @@ object FormatUtils {
     fun formatDateOnly(timestamp: Long): String {
         if (timestamp <= 0) return "N/A"
         return try {
-            DATE_ONLY_FORMAT.format(Date(timestamp))
+            format(DATE_ONLY_FORMAT, timestamp)
         } catch (e: Throwable) {
             "N/A"
         }

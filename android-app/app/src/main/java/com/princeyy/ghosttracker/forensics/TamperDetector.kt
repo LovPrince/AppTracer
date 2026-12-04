@@ -155,8 +155,7 @@ object TamperDetector {
         // Check PATH via 'which su'
         for (cmd in listOf(arrayOf("/system/xbin/which", "su"), arrayOf("which", "su"))) {
             try {
-                val process = Runtime.getRuntime().exec(cmd)
-                val output = process.inputStream.bufferedReader().readText().trim()
+                val output = runCommand(*cmd).first
                 if (output.isNotBlank()) {
                     rootSignals.add("Executed 'which su' -> found $output")
                     break
@@ -179,7 +178,7 @@ object TamperDetector {
                 if (mountsText.contains("magisk", ignoreCase = true)) {
                     rootSignals.add("Mount table reveals Magisk filesystem overlay")
                 }
-                if (mountsText.contains("kernelsu", ignoreCase = true) || mountsText.contains("ksu", ignoreCase = true)) {
+                if (mountsText.contains("kernelsu", ignoreCase = true) || Regex("(^|[^a-z])ksu([^a-z]|$)", RegexOption.IGNORE_CASE).containsMatchIn(mountsText)) {
                     rootSignals.add("Mount table reveals KernelSU filesystem hook")
                 }
                 if (mountsText.contains("apatch", ignoreCase = true)) {
@@ -308,9 +307,9 @@ object TamperDetector {
         // Probe D: Execute 'getenforce' checking BOTH stdout AND stderr
         var getenforceBlocked = false
         try {
-            val process = Runtime.getRuntime().exec("getenforce")
-            val out = BufferedReader(InputStreamReader(process.inputStream)).readLine()?.trim() ?: ""
-            val err = BufferedReader(InputStreamReader(process.errorStream)).readLine()?.trim() ?: ""
+            val (outAll, errAll) = runCommand("getenforce")
+            val out = outAll.lineSequence().firstOrNull()?.trim() ?: ""
+            val err = errAll.lineSequence().firstOrNull()?.trim() ?: ""
             if (out.equals("Permissive", ignoreCase = true)) {
                 return "PERMISSIVE ⚠️ (Security policies disabled)"
             }
@@ -387,10 +386,32 @@ object TamperDetector {
         } catch (e: Throwable) { }
 
         return try {
-            val process = Runtime.getRuntime().exec(arrayOf("getprop", propName))
-            BufferedReader(InputStreamReader(process.inputStream)).readLine()?.trim() ?: ""
+            runCommand("getprop", propName).first.lineSequence().firstOrNull()?.trim() ?: ""
         } catch (e: Throwable) {
             ""
+        }
+    }
+
+    /**
+     * Runs a short command with a timeout and always cleans the process up.
+     * (The old code never waited for or destroyed its child processes, and a hung command
+     * would block the scan forever.) Returns stdout to stderr, both empty on any failure.
+     */
+    private fun runCommand(vararg cmd: String): Pair<String, String> {
+        var process: Process? = null
+        return try {
+            process = ProcessBuilder(*cmd).start()
+            if (!process.waitFor(2, java.util.concurrent.TimeUnit.SECONDS)) {
+                process.destroyForcibly()
+                return Pair("", "")
+            }
+            val out = process.inputStream.bufferedReader().readText().trim()
+            val err = process.errorStream.bufferedReader().readText().trim()
+            Pair(out, err)
+        } catch (e: Throwable) {
+            Pair("", "")
+        } finally {
+            try { process?.destroy() } catch (e: Throwable) { }
         }
     }
 

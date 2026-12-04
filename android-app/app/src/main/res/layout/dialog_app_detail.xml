@@ -4,7 +4,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@color/bg_card">
+    android:background="@drawable/bg_bottom_sheet">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -34,7 +34,7 @@
 
                 <TextView
                     android:id="@+id/tvDetailAppName"
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:textColor="@color/white"
                     android:textSize="18sp"
@@ -43,7 +43,8 @@
 
                 <TextView
                     android:id="@+id/tvDetailPackage"
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
+                    android:textIsSelectable="true"
                     android:layout_height="wrap_content"
                     android:textColor="@color/text_secondary"
                     android:textSize="12sp"
@@ -62,6 +63,7 @@
 
             <TextView
                 android:id="@+id/tvDetailStatus"
+                android:layout_marginStart="8dp"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:background="@drawable/bg_badge_uninstalled"
@@ -109,6 +111,9 @@
                 android:id="@+id/tvDetailFgTime"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:gravity="end"
+                android:maxWidth="200dp"
                 android:textColor="#38BDF8"
                 android:textSize="13sp"
                 android:textStyle="bold"
@@ -132,6 +137,9 @@
                 android:id="@+id/tvDetailSessions"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:gravity="end"
+                android:maxWidth="200dp"
                 android:textColor="@color/white"
                 android:textSize="13sp"
                 android:textStyle="bold"
@@ -155,6 +163,9 @@
                 android:id="@+id/tvDetailAvgSession"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:gravity="end"
+                android:maxWidth="200dp"
                 android:textColor="@color/white"
                 android:textSize="13sp"
                 android:textStyle="bold"
@@ -170,14 +181,18 @@
             <TextView
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:id="@+id/tvDetailLastUsedLabel"
                 android:layout_weight="1"
-                android:text="📅 Last Used (Before Uninstall)"
+                android:text="📅 Last used"
                 android:textColor="@color/text_secondary"
                 android:textSize="13sp" />
             <TextView
                 android:id="@+id/tvDetailLastUsed"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:gravity="end"
+                android:maxWidth="200dp"
                 android:textColor="@color/text_primary"
                 android:textSize="13sp"
                 android:text="2026-11-14 20:15:22" />
@@ -200,6 +215,9 @@
                 android:id="@+id/tvDetailFirstUsed"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:gravity="end"
+                android:maxWidth="200dp"
                 android:textColor="@color/text_primary"
                 android:textSize="13sp"
                 android:text="2026-10-10 11:20:00" />
@@ -248,7 +266,7 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnOpenPlayStore"
                 android:layout_width="0dp"
-                android:layout_height="44dp"
+                android:layout_height="48dp"
                 android:layout_weight="1"
                 android:layout_marginEnd="6dp"
                 android:backgroundTint="@color/bg_chip"
@@ -260,7 +278,7 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnCopySummary"
                 android:layout_width="0dp"
-                android:layout_height="44dp"
+                android:layout_height="48dp"
                 android:layout_weight="1"
                 android:layout_marginStart="6dp"
                 android:backgroundTint="@color/primary"
