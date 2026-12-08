@@ -26,6 +26,7 @@ An elite Android forensic application and intelligence suite that detects **whol
   - 🏪 **OEM Stores** (Samsung Galaxy Store, Xiaomi GetApps, Oppo/Realme, Vivo, Huawei)
   - ❓ **Unknown / Deleted Unknown Apps** (includes both installed AND uninstalled unknown-origin apps)
 - 🔄 **Live & Recent Background Running Packages**: Uses `UsageEvents` (`FOREGROUND_SERVICE_START` / `STOP`), `lastTimeForegroundServiceUsed`, and recent background notifications/events to detect active background services on Android 8–15.
+- 🎯 **Free Fire India / MAX Real-Time BG Runner Trace**: Live 2-second monitor (`FreeFireTraceActivity` + optional `FreeFireTraceService`) tracking `com.dts.freefireindia`, `com.dts.freefiremax`, `com.dts.freefireth`, and concurrent background runners while playing.
 - ⚡ **`com.android.shell` Forensic Explainer**: Attributes UID 2000 shell usage to USB ADB, LADB, Shizuku, Dhizuku, Termux, or ADB-installed packages with timestamp correlation.
 - 🛡️ **Root, OEM Unlock, SELinux & Log Gap Audit**:
   - **Deep Root Detection**: KernelSU, APatch, Magisk, SuperSU, `su` binaries, and `/proc/mounts` hooks.
@@ -44,12 +45,15 @@ An elite Android forensic application and intelligence suite that detects **whol
 Princeyy-App-Ghost-Tracker/
 ├── android-app/                            # Native Android Studio Project
 │   ├── app/src/main/java/com/princeyy/ghosttracker/
-│   │   ├── MainActivity.kt                 # Main dashboard, categorizer chips & exporters
+│   │   ├── MainActivity.kt                 # Main dashboard, ViewModel cache, categorizer & FileProvider exports
 │   │   ├── TamperDetectionActivity.kt      # Root, Bootloader, SELinux & Log Gap audit
 │   │   ├── DeletedFilesActivity.kt         # 30-day non-media deleted files recovery UI
+│   │   ├── FreeFireTraceActivity.kt        # Free Fire India / MAX real-time BG runner trace UI
 │   │   ├── engine/UsageAnalyzer.kt         # Multi-interval ghost, background & origin engine
 │   │   ├── forensics/TamperDetector.kt     # Deep root, OEM unlock, SELinux & log gap engine
 │   │   ├── forensics/DeletedFilesScanner.kt # Non-media IS_TRASHED, .Trash & .trashed-* scanner
+│   │   ├── forensics/FreeFireTraceEngine.kt # Real-time Free Fire & concurrent BG runner tracer
+│   │   ├── service/FreeFireTraceService.kt # Optional foreground monitor service for live sessions
 │   │   ├── license/LicenseManager.kt       # HWID & HMAC-SHA256 vault
 │   │   ├── license/DiscordNotifier.kt      # Webhook audit dispatcher
 │   │   ├── receiver/PackageUninstallReceiver.kt # Real-time uninstall listener & cache

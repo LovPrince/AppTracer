@@ -7,7 +7,7 @@
         android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
 
-    <!-- Permission to query all installed packages on Android 11+ (API 30+) to detect which packages have been uninstalled -->
+    <!-- Permission to query all installed packages on Android 11+ (API 30+) -->
     <uses-permission
         android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
@@ -16,8 +16,12 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
-    <!-- Notifications for instant uninstalled ghost app alerts (Android 13+) -->
+    <!-- Notifications for instant uninstalled ghost app alerts & live Free Fire BG runner trace -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Foreground Service for live Free Fire India / MAX background runner monitor -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
     <!-- Storage permissions for 30-day deleted/trashed files scan (non-media files only) -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
@@ -55,6 +59,31 @@
             android:name=".DeletedFilesActivity"
             android:exported="false"
             android:label="30-Day Deleted Files" />
+
+        <activity
+            android:name=".FreeFireTraceActivity"
+            android:exported="false"
+            android:label="Free Fire BG Runner Trace" />
+
+        <service
+            android:name=".service.FreeFireTraceService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Real-time forensic trace of background companion runners during Free Fire India and Free Fire MAX sessions" />
+        </service>
+
+        <!-- FileProvider for safe large TXT/CSV/JSON report exports without TransactionTooLargeException -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
 
         <!-- BroadcastReceiver for instant detection of uninstalled apps -->
         <!-- Not exported: it only needs system broadcasts, and exporting it would let any app

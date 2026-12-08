@@ -163,7 +163,11 @@ class PackageUninstallReceiver : BroadcastReceiver() {
             } else null
 
             val notification = NotificationCompat.Builder(context, channelId)
+<<<<<<< HEAD
                 .setSmallIcon(R.drawable.ic_notification)
+=======
+                .setSmallIcon(R.drawable.ic_stat_ghost)
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
                 .setContentTitle("👻 Ghost App Detected: $appName")
                 .setContentText("Package $packageName was just uninstalled.")
                 .setStyle(

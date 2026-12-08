@@ -1,19 +1,22 @@
 package com.princeyy.ghosttracker
 
-import android.content.Context
+import android.content.ClipData
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import com.princeyy.ghosttracker.databinding.ActivityTamperDetectionBinding
 import com.princeyy.ghosttracker.forensics.TamperDetector
 import com.princeyy.ghosttracker.util.FormatUtils
 import kotlinx.coroutines.launch
+import java.io.File
 
 /**
  * Tamper & Forensic Integrity Screen
@@ -31,6 +34,8 @@ class TamperDetectionActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityTamperDetectionBinding
     private var lastReport: TamperDetector.TamperReport? = null
+
+    private fun Int.dp(): Int = (this * resources.displayMetrics.density).toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -56,9 +61,16 @@ class TamperDetectionActivity : AppCompatActivity() {
                 renderReport(report)
             } catch (e: Throwable) {
                 binding.progressBarTamper.isVisible = false
+<<<<<<< HEAD
                 binding.tvVerdictEmoji.text = "⚠️"
                 binding.tvVerdictTitle.text = "Scan could not finish"
                 binding.tvVerdictSubtitle.text = "Something went wrong (${e.message ?: e.javaClass.simpleName}). Pull back and try again."
+=======
+                binding.tvVerdictEmoji.text = "❌"
+                binding.tvVerdictTitle.text = "Scan Failed"
+                binding.tvVerdictTitle.setTextColor(ContextCompat.getColor(this@TamperDetectionActivity, R.color.ghost_red))
+                binding.tvVerdictSubtitle.text = "Could not complete integrity check: ${e.message ?: "Unknown error"}"
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
             }
         }
     }
@@ -129,7 +141,12 @@ class TamperDetectionActivity : AppCompatActivity() {
                 text = "🔓 Bootloader & OEM Unlock Analysis:"
                 textSize = 12f
                 setTypeface(null, android.graphics.Typeface.BOLD)
-                setTextColor(ContextCompat.getColor(this@TamperDetectionActivity, R.color.ghost_red_light))
+                setTextColor(
+                    ContextCompat.getColor(
+                        this@TamperDetectionActivity,
+                        if (bl.isUnlocked) R.color.ghost_red_light else R.color.active_green
+                    )
+                )
             }
             binding.layoutBootloaderSignals.addView(header)
 
@@ -138,7 +155,11 @@ class TamperDetectionActivity : AppCompatActivity() {
                     text = "• $detail"
                     textSize = 11f
                     setTextColor(ContextCompat.getColor(this@TamperDetectionActivity, R.color.text_secondary))
+<<<<<<< HEAD
                     setPadding(0, dp(2), 0, 0)
+=======
+                    setPadding(0, 4.dp(), 0, 0)
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
                 }
                 binding.layoutBootloaderSignals.addView(tv)
             }
@@ -172,7 +193,11 @@ class TamperDetectionActivity : AppCompatActivity() {
                     text = "• $signal"
                     textSize = 11f
                     setTextColor(ContextCompat.getColor(this@TamperDetectionActivity, R.color.text_secondary))
+<<<<<<< HEAD
                     setPadding(0, dp(2), 0, 0)
+=======
+                    setPadding(0, 4.dp(), 0, 0)
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
                 }
                 binding.layoutDangerousProps.addView(tv)
             }
@@ -203,7 +228,11 @@ class TamperDetectionActivity : AppCompatActivity() {
                         LinearLayout.LayoutParams.MATCH_PARENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT
                     )
+<<<<<<< HEAD
                     lp.topMargin = dp(4)
+=======
+                    lp.topMargin = 6.dp()
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
                     layoutParams = lp
                 }
                 binding.layoutFactoryResetSignals.addView(tv)
@@ -211,7 +240,7 @@ class TamperDetectionActivity : AppCompatActivity() {
             binding.layoutFactoryResetSignals.isVisible = true
         }
 
-        // 6. Suspicious Installed Apps
+        // 6. Suspicious Installed Apps (all paddings & margins properly in dp)
         val container = binding.layoutSuspiciousApps
         container.removeAllViews()
 
@@ -235,19 +264,31 @@ class TamperDetectionActivity : AppCompatActivity() {
                         LinearLayout.LayoutParams.MATCH_PARENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT
                     )
+<<<<<<< HEAD
                     lp.topMargin = dp(2)
+=======
+                    lp.topMargin = 4.dp()
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
                     layoutParams = lp
                 }
 
                 val wrapper = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     setBackgroundResource(R.drawable.bg_card_ghost)
+<<<<<<< HEAD
                     setPadding(dp(14), dp(10), dp(14), dp(10))
+=======
+                    setPadding(14.dp(), 12.dp(), 14.dp(), 12.dp())
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
                     val lp = LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT
                     )
+<<<<<<< HEAD
                     lp.bottomMargin = dp(8)
+=======
+                    lp.bottomMargin = 8.dp()
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
                     layoutParams = lp
                     addView(tv1)
                     addView(tv2)
@@ -307,7 +348,7 @@ class TamperDetectionActivity : AppCompatActivity() {
             sb.appendLine("ADB Enabled      : ${if (r.adbEnabled) "YES ⚠️" else "No ✅"}")
             sb.appendLine("Dev Options      : ${if (r.developerOptionsOn) "ENABLED ⚠️" else "Off ✅"}")
             sb.appendLine("Usage Log Gap    : ${if (r.logGapResult.suspicious) "SUSPICIOUS (${r.logGapResult.gapDays}d) ⚠️" else "Normal ✅"}")
-            if (r.logGapResult.suspicious) sb.appendLine("  → ${r.logGapResult.description}")
+            sb.appendLine("  → ${r.logGapResult.description}")
             sb.appendLine()
 
             sb.appendLine("── FACTORY RESET DETECTION ──────────────")
@@ -337,11 +378,20 @@ class TamperDetectionActivity : AppCompatActivity() {
         sb.appendLine("       👑 Made by Princeyy — GhostTrack   ")
         sb.appendLine("═══════════════════════════════════════════")
 
-        val sendIntent = Intent().apply {
-            action = Intent.ACTION_SEND
-            putExtra(Intent.EXTRA_TEXT, sb.toString())
-            type = "text/plain"
+        try {
+            val exportDir = File(cacheDir, "exports").apply { mkdirs() }
+            val outFile = File(exportDir, "ghosttrack_tamper_report.txt")
+            outFile.writeText(sb.toString(), Charsets.UTF_8)
+            val uri = FileProvider.getUriForFile(this, "${packageName}.fileprovider", outFile)
+            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                clipData = ClipData.newRawUri("TamperReport", uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(Intent.createChooser(sendIntent, "Export Tamper Report"))
+        } catch (e: Exception) {
+            Toast.makeText(this, "Export failed: ${e.message}", Toast.LENGTH_SHORT).show()
         }
-        startActivity(Intent.createChooser(sendIntent, "Export Tamper Report"))
     }
 }

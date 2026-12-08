@@ -40,6 +40,8 @@ class DeletedFilesActivity : AppCompatActivity() {
         scanDeletedFiles()
     }
 
+    private fun Int.dp(): Int = (this * resources.displayMetrics.density).toInt()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityDeletedFilesBinding.inflate(layoutInflater)
@@ -109,7 +111,11 @@ class DeletedFilesActivity : AppCompatActivity() {
                     text = "No recoverable trashed files (PDF, APK, ZIP, Docs, etc.) found in .Trash / MediaStore Trash within the last 30 days.\n\nNote: If Trash was permanently emptied, local recovery on encrypted flash storage is blocked by OS encryption — check Google Drive / cloud backups."
                     setTextColor(ContextCompat.getColor(this@DeletedFilesActivity, R.color.text_secondary))
                     textSize = 12f
+<<<<<<< HEAD
                     setPadding(dp(14), dp(14), dp(14), dp(14))
+=======
+                    setPadding(16.dp(), 16.dp(), 16.dp(), 16.dp())
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
                     setBackgroundResource(R.drawable.bg_rounded_card)
                 }
                 binding.layoutDeletedResults.addView(emptyTv)
@@ -125,12 +131,20 @@ class DeletedFilesActivity : AppCompatActivity() {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundResource(R.drawable.bg_rounded_card)
+<<<<<<< HEAD
             setPadding(dp(14), dp(10), dp(14), dp(10))
+=======
+            setPadding(16.dp(), 12.dp(), 16.dp(), 12.dp())
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
             val lp = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
+<<<<<<< HEAD
             lp.bottomMargin = dp(10)
+=======
+            lp.bottomMargin = 10.dp()
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
             layoutParams = lp
         }
 
@@ -151,13 +165,18 @@ class DeletedFilesActivity : AppCompatActivity() {
             text = "${item.sourceType} • ${DeletedFilesScanner.formatSize(item.sizeBytes)}\nDeleted/Modified: ${FormatUtils.formatExactDateTime(item.timestampMs)}$expNote"
             setTextColor(ContextCompat.getColor(this@DeletedFilesActivity, R.color.text_secondary))
             textSize = 11f
+<<<<<<< HEAD
             setPadding(0, dp(3), 0, dp(6))
+=======
+            setPadding(0, 6.dp(), 0, 10.dp())
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
         }
 
         val btnRecover = Button(this).apply {
             text = "📥 Recover File to Downloads"
             isAllCaps = false
             textSize = 12f
+            minHeight = 48.dp()
             setTextColor(Color.WHITE)
             setBackgroundColor(ContextCompat.getColor(this@DeletedFilesActivity, R.color.primary))
             gravity = Gravity.CENTER

@@ -172,18 +172,23 @@
                 android:text="5m 58s" />
         </LinearLayout>
 
-        <!-- Last Used Exact Timestamp -->
+        <!-- Last Used / Uninstalled Exact Timestamp -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:orientation="horizontal">
             <TextView
+                android:id="@+id/tvDetailLastUsedLabel"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:id="@+id/tvDetailLastUsedLabel"
                 android:layout_weight="1"
+<<<<<<< HEAD
                 android:text="📅 Last used"
+=======
+                android:text="📅 Last Used"
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
                 android:textColor="@color/text_secondary"
                 android:textSize="13sp" />
             <TextView

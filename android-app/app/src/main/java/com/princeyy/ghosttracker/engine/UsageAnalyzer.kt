@@ -7,14 +7,13 @@ import android.app.usage.UsageStats
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.pm.ApplicationInfo
-import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Process
+import android.provider.Settings
 import com.princeyy.ghosttracker.model.AppCategory
 import com.princeyy.ghosttracker.model.AppUsageInfo
-import com.princeyy.ghosttracker.model.InstallerOrigin
 import com.princeyy.ghosttracker.model.UsageSession
 import com.princeyy.ghosttracker.receiver.PackageUninstallReceiver
 import com.princeyy.ghosttracker.util.FormatUtils
@@ -46,6 +45,7 @@ class UsageAnalyzer(appContext: Context) {
         // Minimum sane epoch (Jan 1, 2016) to ignore Android 1970/2009 placeholder timestamps
         private const val MIN_VALID_EPOCH_MS = 1451606400000L
 
+<<<<<<< HEAD
         // Android UsageEvents event type constants (compatible across API 26-34)
         private const val EVENT_MOVE_TO_FOREGROUND = 1
         private const val EVENT_MOVE_TO_BACKGROUND = 2
@@ -53,11 +53,27 @@ class UsageAnalyzer(appContext: Context) {
         private const val EVENT_SHORTCUT_INVOCATION = 8
         private const val EVENT_STANDBY_BUCKET_CHANGED = 11
         private const val EVENT_NOTIFICATION_SEEN = 10
+=======
+        // Android AOSP UsageEvents.Event constants
+        private const val EVENT_MOVE_TO_FOREGROUND = UsageEvents.Event.ACTIVITY_RESUMED
+        private const val EVENT_MOVE_TO_BACKGROUND = UsageEvents.Event.ACTIVITY_PAUSED
+        private const val EVENT_USER_INTERACTION = UsageEvents.Event.USER_INTERACTION
+        private const val EVENT_SHORTCUT_INVOCATION = UsageEvents.Event.SHORTCUT_INVOCATION
+        private const val EVENT_NOTIFICATION_SEEN = 10 // AOSP NOTIFICATION_SEEN = 10
+        private const val EVENT_STANDBY_BUCKET_CHANGED = UsageEvents.Event.STANDBY_BUCKET_CHANGED
+        private const val EVENT_NOTIFICATION_INTERRUPTION = 12
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
         private const val EVENT_SLICE_PINNED = 14
         private const val EVENT_FOREGROUND_SERVICE_START = 19
         private const val EVENT_FOREGROUND_SERVICE_STOP = 20
+        private const val EVENT_CONTINUING_FOREGROUND_SERVICE = 21
         private const val EVENT_ACTIVITY_STOPPED = 23
         private const val EVENT_DEVICE_SHUTDOWN = 26
+
+        private const val PREFS_CACHE = "princeyy_installed_cache"
+        private const val KEY_SEEN_V1 = "seen_packages"
+        private const val KEY_SEEN_V2 = "seen_packages_v2"
+        private const val KEY_GHOST_ARCHIVE = "ghost_archive_v1"
     }
 
     /**
@@ -85,9 +101,8 @@ class UsageAnalyzer(appContext: Context) {
     }
 
     /**
-     * Scans Android system usage database across ALL intervals (Daily, Weekly, Monthly, Yearly,
-     * Aggregated, UsageEvents, PackageManager residual uninstalled records, UninstallReceiver log,
-     * and Snapshot Cache) to capture the COMPLETE list of uninstalled & installed packages.
+     * Scans Android system usage database across ALL intervals, residual packages,
+     * UninstallReceiver logs, and persistent ghost archives.
      *
      * Pass startTime = 0L to scan Whole Uninstalled / Full Device History.
      */
@@ -107,7 +122,7 @@ class UsageAnalyzer(appContext: Context) {
             startTime
         }
 
-        // 1. Gather currently installed packages + residual uninstalled packages (MATCH_UNINSTALLED_PACKAGES)
+        // 1. Gather currently installed packages cleanly (with TransactionTooLargeException-safe fallback)
         data class InstalledAppRecord(
             val label: String,
             val icon: Drawable?,
@@ -116,27 +131,22 @@ class UsageAnalyzer(appContext: Context) {
         )
 
         val installedPackageMap = mutableMapOf<String, InstalledAppRecord>()
-        val residualUninstalledMap = mutableMapOf<String, InstalledAppRecord>()
-
         try {
             val installedList = packageManager.getInstalledPackages(0)
             for (pkg in installedList) {
                 val appInfo = pkg.applicationInfo ?: continue
                 val isSys = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0 ||
                     (appInfo.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
-                val label = safeLoadLabel(appInfo, pkg.packageName)
-                val icon = safeLoadIcon(appInfo)
-                val rawInstaller = safeGetInstallerPackage(pkg.packageName)
-
                 installedPackageMap[pkg.packageName] = InstalledAppRecord(
-                    label = label,
-                    icon = icon,
-                    installerPackage = rawInstaller,
+                    label = safeLoadLabel(appInfo, pkg.packageName),
+                    icon = safeLoadIcon(appInfo),
+                    installerPackage = safeGetInstallerPackage(pkg.packageName),
                     isSystemApp = isSys
                 )
             }
         } catch (e: Throwable) { }
 
+<<<<<<< HEAD
         if (installedPackageMap.isEmpty()) {
             // Without the installed list we cannot tell installed from uninstalled; reporting
             // everything as a "ghost" would be wrong, so fail loudly instead.
@@ -144,6 +154,32 @@ class UsageAnalyzer(appContext: Context) {
         }
 
         // Check MATCH_UNINSTALLED_PACKAGES for packages uninstalled with KEEP_DATA or residual states
+=======
+        // Fallback via getInstalledApplications(0) if getInstalledPackages threw / returned empty
+        if (installedPackageMap.isEmpty()) {
+            try {
+                val apps = packageManager.getInstalledApplications(0)
+                for (appInfo in apps) {
+                    val isSys = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0 ||
+                        (appInfo.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+                    installedPackageMap[appInfo.packageName] = InstalledAppRecord(
+                        label = safeLoadLabel(appInfo, appInfo.packageName),
+                        icon = safeLoadIcon(appInfo),
+                        installerPackage = safeGetInstallerPackage(appInfo.packageName),
+                        isSystemApp = isSys
+                    )
+                }
+            } catch (e: Throwable) { }
+        }
+
+        // CRITICAL SAFETY GUARD: Never treat every app on the phone as uninstalled if PackageManager failed!
+        if (installedPackageMap.isEmpty()) {
+            throw IllegalStateException("Unable to load installed applications from PackageManager")
+        }
+
+        // Check MATCH_UNINSTALLED_PACKAGES for residual / KEEP_DATA uninstalled packages
+        val residualUninstalledMap = mutableMapOf<String, InstalledAppRecord>()
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
         try {
             @Suppress("DEPRECATION")
             val matchFlag = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
@@ -162,11 +198,10 @@ class UsageAnalyzer(appContext: Context) {
                 if (isActuallyInstalled) continue
 
                 val label = if (appInfo != null) safeLoadLabel(appInfo, pkgName) else KnownAppsCatalog.resolveAppName(pkgName)
-                val rawInstaller = safeGetInstallerPackage(pkgName)
                 residualUninstalledMap[pkgName] = InstalledAppRecord(
                     label = label,
                     icon = null,
-                    installerPackage = rawInstaller,
+                    installerPackage = safeGetInstallerPackage(pkgName),
                     isSystemApp = false
                 )
             }
@@ -181,6 +216,7 @@ class UsageAnalyzer(appContext: Context) {
             var yearlyTimeMs: Long = 0L,
             var aggTotalTimeMs: Long = 0L,
             var eventsTotalTimeMs: Long = 0L,
+            var archivedTimeMs: Long = 0L,
             var firstTimeStamp: Long = Long.MAX_VALUE,
             var lastTimeUsed: Long = 0L,
             var lastTimeVisibleMs: Long = 0L,
@@ -190,10 +226,19 @@ class UsageAnalyzer(appContext: Context) {
             var uninstalledAtMs: Long = 0L,
             var cachedInstaller: String? = null,
             var sawAnyUsageStat: Boolean = false,
+            var isResidualPkg: Boolean = false,
             val sessions: MutableList<UsageSession> = mutableListOf()
         ) {
             fun getEffectiveTotalTime(): Long {
-                return maxOf(dailyTimeMs, weeklyTimeMs, monthlyTimeMs, yearlyTimeMs, aggTotalTimeMs, eventsTotalTimeMs)
+                return maxOf(
+                    dailyTimeMs,
+                    weeklyTimeMs,
+                    monthlyTimeMs,
+                    yearlyTimeMs,
+                    aggTotalTimeMs,
+                    eventsTotalTimeMs,
+                    archivedTimeMs
+                )
             }
 
             fun ingestUsageStat(stat: UsageStats, interval: Int) {
@@ -232,8 +277,7 @@ class UsageAnalyzer(appContext: Context) {
 
         val accumulators = mutableMapOf<String, PackageAccumulator>()
 
-        // 2a. Query ALL UsageStats intervals so no aged-out ghost app is missed!
-        // Note: INTERVAL_DAILY (~7-10d), WEEKLY (~4w), MONTHLY (~6m), YEARLY (~1-2y).
+        // 2a. Query ALL UsageStats intervals
         val intervalsToQuery = if (isWholeHistory || endTime - effectiveStartTime > TimeUnit.DAYS.toMillis(14)) {
             listOf(
                 UsageStatsManager.INTERVAL_DAILY,
@@ -282,11 +326,10 @@ class UsageAnalyzer(appContext: Context) {
             }
         } catch (e: Throwable) { }
 
-        // 2c. Query fine-grained UsageEvents (up to 14 days for sessions, active FG services & shell triggers)
+        // 2c. Query fine-grained UsageEvents (up to 14 days for sessions, active BG services, Free Fire & shell triggers)
         val shellEventTimestamps = mutableListOf<Long>()
         val recentEventAppOrder = mutableListOf<Pair<String, Long>>()
 
-        // Background tracking maps from UsageEvents (works on Android 8-15 without getRunningAppProcesses!)
         val lastFgServiceStartMap = mutableMapOf<String, Long>()
         val lastFgServiceStopMap = mutableMapOf<String, Long>()
         val recentBgActivityEventMap = mutableMapOf<String, Long>()
@@ -341,7 +384,8 @@ class UsageAnalyzer(appContext: Context) {
                             recentBgActivityEventMap[pkg] = ts
                         }
                     }
-                    EVENT_FOREGROUND_SERVICE_START -> {
+                    EVENT_FOREGROUND_SERVICE_START,
+                    EVENT_CONTINUING_FOREGROUND_SERVICE -> {
                         lastFgServiceStartMap[pkg] = ts
                         if (ts > item.lastFgServiceUsedMs) {
                             item.lastFgServiceUsedMs = ts
@@ -354,6 +398,7 @@ class UsageAnalyzer(appContext: Context) {
                         lastFgServiceStopMap[pkg] = ts
                     }
                     EVENT_NOTIFICATION_SEEN,
+                    EVENT_NOTIFICATION_INTERRUPTION,
                     EVENT_SLICE_PINNED -> {
                         if (ts >= now - TimeUnit.MINUTES.toMillis(45)) {
                             recentBgActivityEventMap[pkg] = ts
@@ -383,10 +428,20 @@ class UsageAnalyzer(appContext: Context) {
             }
         } catch (e: Throwable) { }
 
-        // 3. Attribution for com.android.shell
+        // 3. Attribution for com.android.shell (accurate, without overclaiming USB debugging)
         var shellCorrelationExplanation: String? = null
         if (accumulators.containsKey("com.android.shell")) {
             val correlatedTriggers = mutableListOf<String>()
+
+            val adbSettingOn = try {
+                Settings.Global.getInt(context.contentResolver, Settings.Global.ADB_ENABLED, 0) == 1
+            } catch (e: Throwable) { false }
+            val wirelessAdbOn = try {
+                Settings.Global.getInt(context.contentResolver, "adb_wifi_enabled", 0) == 1
+            } catch (e: Throwable) { false }
+
+            if (adbSettingOn) correlatedTriggers.add("USB Debugging setting is currently ON")
+            if (wirelessAdbOn) correlatedTriggers.add("Wireless Debugging setting is currently ON")
 
             if (installedPackageMap.containsKey("com.draco.ladb")) {
                 correlatedTriggers.add("LADB (Wireless ADB app installed)")
@@ -394,7 +449,7 @@ class UsageAnalyzer(appContext: Context) {
             if (installedPackageMap.containsKey("moe.shizuku.privileged.api") ||
                 installedPackageMap.containsKey("rikka.shizuku")
             ) {
-                correlatedTriggers.add("Shizuku (Privileged UID 2000 API server active)")
+                correlatedTriggers.add("Shizuku (Privileged UID 2000 API server installed)")
             }
             if (installedPackageMap.containsKey("com.termux")) {
                 correlatedTriggers.add("Termux (Linux terminal emulator installed)")
@@ -403,7 +458,6 @@ class UsageAnalyzer(appContext: Context) {
                 correlatedTriggers.add("Dhizuku (Device Owner Admin Shell installed)")
             }
 
-            // Detect apps sideloaded directly by com.android.shell (adb install)
             val adbInstalledApps = installedPackageMap.filter { (_, rec) ->
                 rec.installerPackage == "com.android.shell"
             }.values.map { it.label }
@@ -411,7 +465,6 @@ class UsageAnalyzer(appContext: Context) {
                 correlatedTriggers.add("Installed APKs via ADB: ${adbInstalledApps.take(3).joinToString(", ")}")
             }
 
-            // Temporal correlation around shell execution events (+/- 45 seconds)
             for (shellTime in shellEventTimestamps.takeLast(10)) {
                 val nearby = recentEventAppOrder.filter {
                     abs(it.second - shellTime) < 45_000L && it.first != "com.android.shell"
@@ -419,18 +472,22 @@ class UsageAnalyzer(appContext: Context) {
                 for (nb in nearby) {
                     val label = installedPackageMap[nb.first]?.label
                         ?: KnownAppsCatalog.resolveAppName(nb.first)
-                    correlatedTriggers.add("Used right before/after '$label' (${FormatUtils.formatExactDateTime(shellTime)})")
+                    correlatedTriggers.add("Coincided with '$label' (${FormatUtils.formatExactDateTime(shellTime)})")
                 }
             }
 
             shellCorrelationExplanation = if (correlatedTriggers.isNotEmpty()) {
                 correlatedTriggers.distinct().take(4).joinToString(" • ")
             } else {
+<<<<<<< HEAD
                 "No specific trigger identified. Usual causes: USB or wireless debugging (adb), a bug report, or a screenshot/screen-record share."
+=======
+                "System shell (UID 2000) ran — possible causes include ADB commands, OEM diagnostics, bug reports, or local terminal"
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
             }
         }
 
-        // 4. Ingest residual uninstalled packages from PackageManager (MATCH_UNINSTALLED_PACKAGES)
+        // 4. Ingest residual uninstalled packages WITHOUT setting fake "last used: now"
         val cachedGhostNames = mutableMapOf<String, String>()
         val cachedGhostInstallers = mutableMapOf<String, String?>()
 
@@ -440,67 +497,99 @@ class UsageAnalyzer(appContext: Context) {
                 cachedGhostInstallers[pkg] = rec.installerPackage
             }
             val item = accumulators.getOrPut(pkg) { PackageAccumulator(pkg) }
+            item.isResidualPkg = true
             if (item.cachedInstaller.isNullOrBlank()) item.cachedInstaller = rec.installerPackage
+<<<<<<< HEAD
             // Deliberately NOT setting lastTimeUsed/firstTimeStamp = now here: the package
             // manager does not know when it was used, and "used just now" was misleading.
+=======
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
         }
 
         // 5. Ingest Persistent Uninstall Log (BroadcastReceiver captures)
         val uninstallLogEntries = PackageUninstallReceiver.getUninstallLog(context)
         for (entry in uninstallLogEntries) {
             val parts = entry.split("|")
-            if (parts.isNotEmpty()) {
-                val pkg = parts[0]
-                if (pkg.isBlank()) continue
-                val appLabel = parts.getOrNull(1)
-                val uninstallTs = parts.getOrNull(2)?.toLongOrNull() ?: now
-                val installerPkg = parts.getOrNull(3)?.takeIf { it.isNotBlank() }
+            val pkg = parts.getOrNull(0)?.takeIf { it.isNotBlank() } ?: continue
+            val appLabel = parts.getOrNull(1)
+            val uninstallTs = parts.getOrNull(2)?.toLongOrNull() ?: 0L
+            val installerPkg = parts.getOrNull(3)?.takeIf { it.isNotBlank() }
 
-                if (!appLabel.isNullOrBlank()) cachedGhostNames[pkg] = appLabel
-                if (!installerPkg.isNullOrBlank()) cachedGhostInstallers[pkg] = installerPkg
+            if (!appLabel.isNullOrBlank()) cachedGhostNames[pkg] = appLabel
+            if (!installerPkg.isNullOrBlank()) cachedGhostInstallers[pkg] = installerPkg
 
-                if (!installedPackageMap.containsKey(pkg)) {
-                    val item = accumulators.getOrPut(pkg) { PackageAccumulator(pkg) }
-                    item.uninstalledAtMs = uninstallTs
-                    if (item.cachedInstaller.isNullOrBlank() && installerPkg != null) {
-                        item.cachedInstaller = installerPkg
-                    }
-                    if (item.lastTimeUsed == 0L) item.lastTimeUsed = uninstallTs
-                    if (item.firstTimeStamp == Long.MAX_VALUE) item.firstTimeStamp = uninstallTs
-                    if (item.sessionCount == 0) item.sessionCount = 1
+            if (!installedPackageMap.containsKey(pkg)) {
+                val item = accumulators.getOrPut(pkg) { PackageAccumulator(pkg) }
+                if (uninstallTs > 0L) item.uninstalledAtMs = uninstallTs
+                if (item.cachedInstaller.isNullOrBlank() && installerPkg != null) {
+                    item.cachedInstaller = installerPkg
                 }
             }
         }
 
-        // 6. Ingest Installed Snapshot Cache (v2 + legacy v1) with installer provenance
-        val snapshotPrefs = context.getSharedPreferences("princeyy_installed_cache", Context.MODE_PRIVATE)
-        val cachedV2 = snapshotPrefs.getStringSet("seen_packages_v2", emptySet()) ?: emptySet()
-        val cachedV1 = snapshotPrefs.getStringSet("seen_packages", emptySet()) ?: emptySet()
+        // 6. Ingest & PERSISTENTLY PRESERVE Installed Snapshot + Ghost Archive
+        val snapshotPrefs = context.getSharedPreferences(PREFS_CACHE, Context.MODE_PRIVATE)
+        val cachedV2 = snapshotPrefs.getStringSet(KEY_SEEN_V2, emptySet()) ?: emptySet()
+        val cachedV1 = snapshotPrefs.getStringSet(KEY_SEEN_V1, emptySet()) ?: emptySet()
+        val existingGhostArchive = snapshotPrefs.getStringSet(KEY_GHOST_ARCHIVE, emptySet()) ?: emptySet()
 
-        for (cachedEntry in cachedV1) {
-            val parts = cachedEntry.split("|")
+        // Rebuild persistent ghost archive map: packageName -> entry
+        val ghostArchiveMap = mutableMapOf<String, String>()
+        for (archEntry in existingGhostArchive) {
+            val parts = archEntry.split("|")
             val pkg = parts.getOrNull(0)?.takeIf { it.isNotBlank() } ?: continue
-            val appLabel = parts.getOrNull(1)
-            val cachedLastSeen = parts.getOrNull(2)?.toLongOrNull() ?: now
-            if (!appLabel.isNullOrBlank()) cachedGhostNames.putIfAbsent(pkg, appLabel)
+            // If reinstalled, drop from ghost archive; otherwise keep permanently!
+            if (installedPackageMap.containsKey(pkg)) continue
 
-            if (!installedPackageMap.containsKey(pkg)) {
-                val item = accumulators.getOrPut(pkg) { PackageAccumulator(pkg) }
-                if (item.uninstalledAtMs == 0L) item.uninstalledAtMs = cachedLastSeen
-                if (item.lastTimeUsed == 0L) item.lastTimeUsed = cachedLastSeen
-                if (item.sessionCount == 0) item.sessionCount = 1
+            ghostArchiveMap[pkg] = archEntry
+            val appLabel = parts.getOrNull(1)
+            val archivedUninstallTs = parts.getOrNull(2)?.toLongOrNull() ?: 0L
+            val installer = parts.getOrNull(3)?.takeIf { it.isNotBlank() }
+            val archivedLastUsed = parts.getOrNull(4)?.toLongOrNull() ?: 0L
+            val archivedFgMs = parts.getOrNull(5)?.toLongOrNull() ?: 0L
+
+            if (!appLabel.isNullOrBlank()) cachedGhostNames.putIfAbsent(pkg, appLabel)
+            if (installer != null) cachedGhostInstallers.putIfAbsent(pkg, installer)
+
+            val item = accumulators.getOrPut(pkg) { PackageAccumulator(pkg) }
+            if (item.cachedInstaller.isNullOrBlank() && installer != null) {
+                item.cachedInstaller = installer
+            }
+            if (item.uninstalledAtMs == 0L && archivedUninstallTs > 0L) {
+                item.uninstalledAtMs = archivedUninstallTs
+            }
+            if (archivedLastUsed > item.lastTimeUsed) {
+                item.lastTimeUsed = archivedLastUsed
+            }
+            if (archivedFgMs > item.archivedTimeMs) {
+                item.archivedTimeMs = archivedFgMs
             }
         }
 
-        for (cachedEntry in cachedV2) {
-            // Format: packageName|appName|lastSeenMs|installerPkg
+        // Legacy v1 cache: archive any disappeared package instead of discarding it
+        for (cachedEntry in cachedV1) {
             val parts = cachedEntry.split("|")
             val pkg = parts.getOrNull(0)?.takeIf { it.isNotBlank() } ?: continue
-            val appLabel = parts.getOrNull(1)
-            val cachedLastSeen = parts.getOrNull(2)?.toLongOrNull() ?: now
+            val appLabel = parts.getOrNull(1) ?: KnownAppsCatalog.resolveAppName(pkg)
+            val cachedLastSeen = parts.getOrNull(2)?.toLongOrNull() ?: 0L
+            if (appLabel.isNotBlank()) cachedGhostNames.putIfAbsent(pkg, appLabel)
+
+            if (!installedPackageMap.containsKey(pkg)) {
+                val item = accumulators.getOrPut(pkg) { PackageAccumulator(pkg) }
+                if (item.uninstalledAtMs == 0L && cachedLastSeen > 0L) item.uninstalledAtMs = cachedLastSeen
+                ghostArchiveMap.putIfAbsent(pkg, "$pkg|$appLabel|$cachedLastSeen||${item.lastTimeUsed}|${item.getEffectiveTotalTime()}")
+            }
+        }
+
+        // v2 cache: any previously installed package now absent gets moved into ghostArchiveMap permanently!
+        for (cachedEntry in cachedV2) {
+            val parts = cachedEntry.split("|")
+            val pkg = parts.getOrNull(0)?.takeIf { it.isNotBlank() } ?: continue
+            val appLabel = parts.getOrNull(1) ?: KnownAppsCatalog.resolveAppName(pkg)
+            val cachedLastSeen = parts.getOrNull(2)?.toLongOrNull() ?: 0L
             val installer = parts.getOrNull(3)?.takeIf { it.isNotBlank() }
 
-            if (!appLabel.isNullOrBlank()) cachedGhostNames[pkg] = appLabel
+            if (appLabel.isNotBlank()) cachedGhostNames[pkg] = appLabel
             if (installer != null) cachedGhostInstallers[pkg] = installer
 
             if (!installedPackageMap.containsKey(pkg)) {
@@ -508,12 +597,13 @@ class UsageAnalyzer(appContext: Context) {
                 if (item.cachedInstaller.isNullOrBlank() && installer != null) {
                     item.cachedInstaller = installer
                 }
-                if (item.uninstalledAtMs == 0L) item.uninstalledAtMs = cachedLastSeen
-                if (item.lastTimeUsed == 0L) item.lastTimeUsed = cachedLastSeen
-                if (item.sessionCount == 0) item.sessionCount = 1
+                if (item.uninstalledAtMs == 0L && cachedLastSeen > 0L) item.uninstalledAtMs = cachedLastSeen
+                val fg = item.getEffectiveTotalTime()
+                ghostArchiveMap[pkg] = "$pkg|$appLabel|${item.uninstalledAtMs}|${installer ?: ""}|${item.lastTimeUsed}|$fg"
             }
         }
 
+<<<<<<< HEAD
         // Update the snapshot cache. Installed apps are refreshed with "last seen = now".
         // Apps that are NOT installed any more keep their old entry (frozen "last seen" time):
         // the old code replaced the whole cache with only the installed apps, so a ghost was
@@ -533,7 +623,40 @@ class UsageAnalyzer(appContext: Context) {
                 .take(500)
             for (entry in keptGhosts) merged[entry.substringBefore("|")] = entry
             snapshotPrefs.edit().putStringSet("seen_packages_v2", merged.values.toSet()).apply()
+=======
+        // Also archive every other uninstalled app detected from UsageStats so it won't vanish when UsageStats ages out
+        for ((pkg, acc) in accumulators) {
+            if (!installedPackageMap.containsKey(pkg) && pkg != context.packageName) {
+                val isTrivialOsToken = pkg.endsWith(".overlay") ||
+                    pkg.endsWith(".auto_generated_rro_product__") ||
+                    pkg.endsWith(".auto_generated_rro_vendor__")
+                if (!isTrivialOsToken && (acc.sawAnyUsageStat || acc.isResidualPkg || acc.uninstalledAtMs > 0L)) {
+                    val label = cachedGhostNames[pkg] ?: KnownAppsCatalog.resolveAppName(pkg)
+                    val inst = acc.cachedInstaller ?: cachedGhostInstallers[pkg] ?: ""
+                    val fg = acc.getEffectiveTotalTime()
+                    val bestLastUsed = maxOf(acc.lastTimeUsed, acc.lastTimeVisibleMs, acc.lastFgServiceUsedMs)
+                    val uninstTs = if (acc.uninstalledAtMs > 0L) acc.uninstalledAtMs else 0L
+                    if (!ghostArchiveMap.containsKey(pkg) || fg > 0L || uninstTs > 0L) {
+                        ghostArchiveMap[pkg] = "$pkg|$label|$uninstTs|$inst|$bestLastUsed|$fg"
+                    }
+                }
+            }
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
         }
+
+        // Save updated installed cache + persistent ghost archive (bounded safely to 1000 entries)
+        val trimmedGhostArchive = if (ghostArchiveMap.size > 1000) {
+            ghostArchiveMap.values.take(1000).toSet()
+        } else {
+            ghostArchiveMap.values.toSet()
+        }
+        val newCacheSet = installedPackageMap.map { (pkg, record) ->
+            "$pkg|${record.label}|$now|${record.installerPackage ?: ""}"
+        }.toSet()
+        snapshotPrefs.edit()
+            .putStringSet(KEY_SEEN_V2, newCacheSet)
+            .putStringSet(KEY_GHOST_ARCHIVE, trimmedGhostArchive)
+            .apply()
 
         // 7. Construct final forensic AppUsageInfo list
         val result = mutableListOf<AppUsageInfo>()
@@ -543,7 +666,7 @@ class UsageAnalyzer(appContext: Context) {
 
             val installedInfo = installedPackageMap[packageName]
             val isInstalled = installedInfo != null
-            val isResidualGhost = residualUninstalledMap.containsKey(packageName)
+            val isResidualGhost = acc.isResidualPkg
 
             val totalTime = acc.getEffectiveTotalTime()
             val effectiveLastUsed = when {
@@ -551,12 +674,9 @@ class UsageAnalyzer(appContext: Context) {
                 acc.lastTimeVisibleMs > 0L -> acc.lastTimeVisibleMs
                 acc.lastFgServiceUsedMs > 0L -> acc.lastFgServiceUsedMs
                 acc.latestBucketStampMs > 0L -> acc.latestBucketStampMs
-                acc.uninstalledAtMs > 0L -> acc.uninstalledAtMs
-                else -> 0L
+                else -> 0L // Do NOT fake lastTimeUsed = now for residual/archived packages!
             }
 
-            // For uninstalled packages, keep ANY package present in UsageStats (even 0s fg time)
-            // except obvious OS internal overlay/resource-only tokens with zero activity.
             if (isInstalled) {
                 if (totalTime == 0L && acc.sessionCount == 0 && effectiveLastUsed == 0L && acc.lastFgServiceUsedMs == 0L) {
                     continue
@@ -572,7 +692,8 @@ class UsageAnalyzer(appContext: Context) {
                     effectiveLastUsed > 0L ||
                     acc.uninstalledAtMs > 0L ||
                     isResidualGhost ||
-                    acc.sawAnyUsageStat
+                    acc.sawAnyUsageStat ||
+                    ghostArchiveMap.containsKey(packageName)
                 if (!hasAnyEvidence) continue
             }
 
@@ -617,22 +738,18 @@ class UsageAnalyzer(appContext: Context) {
                 val fgSvcStatTs = acc.lastFgServiceUsedMs
 
                 when {
-                    // 1. Live active Foreground Service started and NOT stopped yet
                     fgStart > 0L && fgStart > fgStop && fgStart > lastShutdownMs -> {
                         isBackgroundRunning = true
                         bgDetail = "Active Foreground Service running (${FormatUtils.formatRelativeTime(fgStart)})"
                     }
-                    // 2. Foreground Service recently executed (API 29+ system telemetry)
                     fgSvcStatTs >= now - TimeUnit.HOURS.toMillis(6) -> {
                         isBackgroundRunning = true
                         bgDetail = "Foreground service ran recently (${FormatUtils.formatRelativeTime(fgSvcStatTs)})"
                     }
-                    // 3. Process reported directly by ActivityManager
                     liveProcessPackages.contains(packageName) -> {
                         isBackgroundRunning = true
                         bgDetail = "Process found in memory"
                     }
-                    // 4. Non-system user app recently active in background / notifications
                     !isSystemApp && recentEventTs >= now - TimeUnit.MINUTES.toMillis(30) -> {
                         isBackgroundRunning = true
                         bgDetail = "Recently active in background (${FormatUtils.formatRelativeTime(recentEventTs)})"
@@ -671,7 +788,6 @@ class UsageAnalyzer(appContext: Context) {
             )
         }
 
-        // Sort: Uninstalled first, then Shell / Sideloaded, then Background / Last Used
         result.sortedWith(
             compareByDescending<AppUsageInfo> { !it.isInstalled }
                 .thenByDescending { it.category == AppCategory.SYSTEM_SHELL }

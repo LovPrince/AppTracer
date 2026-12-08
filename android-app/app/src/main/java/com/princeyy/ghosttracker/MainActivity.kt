@@ -6,6 +6,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -13,8 +14,12 @@ import android.provider.Settings
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.LayoutInflater
+<<<<<<< HEAD
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+=======
+import android.view.View
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
@@ -24,6 +29,11 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+<<<<<<< HEAD
+=======
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
 import androidx.core.view.isVisible
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
@@ -38,6 +48,7 @@ import com.princeyy.ghosttracker.model.AppCategory
 import com.princeyy.ghosttracker.model.AppUsageInfo
 import com.princeyy.ghosttracker.model.InstallerOrigin
 import com.princeyy.ghosttracker.ui.AppAdapter
+import com.princeyy.ghosttracker.ui.GhostTrackViewModel
 import com.princeyy.ghosttracker.util.FormatUtils
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -49,41 +60,41 @@ import java.util.concurrent.TimeUnit
 /**
  * Main Forensic Dashboard Activity with HWID & Discord License Protection.
  * Features:
- *   - Whole Uninstalled (Ghost) App Detection across all UsageStats intervals
- *   - Granular Installer Origin Categorizer (Play Store, Chrome, WhatsApp, Telegram, APK, Unknown)
- *   - Unknown Apps filter covering BOTH installed AND deleted/uninstalled unknown apps
- *   - Live & Recent Background Running Packages via UsageEvents & ForegroundService telemetry
- *   - com.android.shell Deep Trigger Forensic Attribution
- *   - Deep Tamper, Root, SELinux, OEM Unlock & 30-Day Deleted Files Scanner
+ *   - ViewModel-backed dataset retention (no wasted rescans on dialog/share/rotation)
+ *   - Collapsible dashboard & chips with pinned header, tabs & search
+ *   - Whole Uninstalled Apps & Granular Installer Origin Categorizer
+ *   - Live & Recent Background Running Packages + Free Fire India / MAX Real-Time Trace
+ *   - FileProvider-based TXT/CSV/JSON export (formula-safe CSV quoting)
  *
  * Developed and Designed by Princeyy
  */
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
+    private lateinit var viewModel: GhostTrackViewModel
     private lateinit var analyzer: UsageAnalyzer
     private lateinit var adapter: AppAdapter
     private lateinit var vm: ScanViewModel
     private var scanJob: Job? = null
 
-    private var currentFilterMode = AppAdapter.FilterMode.UNINSTALLED_ONLY
-    private var currentOriginFilter: InstallerOrigin? = null
-    private var currentQuery = ""
-    // -1 = Whole Uninstalled / Full Device History (default!)
-    private var currentTimeWindowDays = -1
-    private var currentDataset = listOf<AppUsageInfo>()
-    private var currentSort = AppAdapter.SortOption.DEFAULT
+    private var isRestoringChipState = false
 
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { /* Permission granted or denied */ }
+
+    private fun Int.dp(): Int = (this * resources.displayMetrics.density).toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+<<<<<<< HEAD
         vm = ViewModelProvider(this)[ScanViewModel::class.java]
+=======
+        viewModel = ViewModelProvider(this)[GhostTrackViewModel::class.java]
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
         analyzer = UsageAnalyzer(this)
 
         // Restore the previous result after rotation etc. instead of scanning (and paying) again
@@ -97,6 +108,7 @@ class MainActivity : AppCompatActivity() {
         setupSearch()
         setupActions()
         setupLicenseGate()
+        restoreUiSelectionsFromViewModel()
         requestNotificationPermissionIfNeeded()
 
         if (vm.loaded) {
@@ -147,15 +159,41 @@ class MainActivity : AppCompatActivity() {
         val isLicensed = LicenseManager.isAccessAllowed(this)
         if (!isLicensed) {
             showLicenseLockScreen()
+            return
+        }
+
+        hideLicenseLockScreen()
+        updateLicenseStatusBanner()
+
+        val hasPermission = analyzer.hasUsagePermission()
+        binding.cardPermissionWarning.isVisible = !hasPermission
+        if (!hasPermission) {
+            binding.progressBar.isVisible = false
+            binding.swipeRefresh.isRefreshing = false
+            return
+        }
+
+        // Reuse cached dataset across resume / dialog / share sheet / screen rotation
+        val existing = viewModel.cachedDataset
+        if (existing != null && viewModel.lastScannedWindowDays == viewModel.currentTimeWindowDays) {
+            renderCachedDataset(existing)
         } else {
-            hideLicenseLockScreen()
-            updateLicenseStatusBanner()
-            checkPermissionAndScan()
+            performForensicScan()
         }
     }
 
     private fun setupLicenseGate() {
         val gateView = binding.viewLicenseGate.root
+
+        // Ensure IME keyboard pushes ScrollView content cleanly instead of covering inputs/button
+        ViewCompat.setOnApplyWindowInsetsListener(gateView) { v, insets ->
+            val sysAndIme = insets.getInsets(
+                WindowInsetsCompat.Type.ime() or WindowInsetsCompat.Type.systemBars()
+            )
+            v.setPadding(v.paddingLeft, sysAndIme.top, v.paddingRight, sysAndIme.bottom)
+            insets
+        }
+
         val tvHwid = gateView.findViewById<TextView>(R.id.tvDeviceHwid)
         val btnCopy = gateView.findViewById<Button>(R.id.btnCopyHwid)
         val etDiscord = gateView.findViewById<EditText>(R.id.etDiscordTag)
@@ -214,7 +252,7 @@ class MainActivity : AppCompatActivity() {
                     Toast.makeText(this, "🎉 Activated! Welcome to GhostTrack VIP.", Toast.LENGTH_LONG).show()
                     hideLicenseLockScreen()
                     updateLicenseStatusBanner()
-                    checkPermissionAndScan()
+                    checkLicenseAndProceed()
                 }
                 is LicenseManager.ActivationResult.Error -> {
                     Toast.makeText(this, "❌ ${result.message}", Toast.LENGTH_LONG).show()
@@ -227,6 +265,7 @@ class MainActivity : AppCompatActivity() {
         binding.viewLicenseGate.root.isVisible = true
         binding.layoutLicenseStatus.isVisible = false
         binding.fabScan.isVisible = false
+        ViewCompat.requestApplyInsets(binding.viewLicenseGate.root)
     }
 
     private fun hideLicenseLockScreen() {
@@ -250,9 +289,9 @@ class MainActivity : AppCompatActivity() {
         }
 
         val usesStr = when {
-            remainingUses == -1 -> "🔄 Unlimited Scans"
-            remainingUses <= 0 -> "⚠️ 0 Scans Left"
-            else -> "🔄 $remainingUses scans left"
+            remainingUses == -1 -> "🔄 Unlimited"
+            remainingUses <= 0 -> "⚠️ 0 Left"
+            else -> "🔄 $remainingUses left"
         }
 
         binding.tvLicenseStatusText.text = timeStr
@@ -276,7 +315,7 @@ class MainActivity : AppCompatActivity() {
 
         binding.tabLayoutFilter.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
             override fun onTabSelected(tab: TabLayout.Tab?) {
-                currentFilterMode = when (tab?.position) {
+                viewModel.currentFilterMode = when (tab?.position) {
                     0 -> AppAdapter.FilterMode.UNINSTALLED_ONLY
                     1 -> AppAdapter.FilterMode.UNKNOWN_OR_SIDELOADED
                     2 -> AppAdapter.FilterMode.BACKGROUND_ACTIVE
@@ -292,29 +331,52 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupTimeChips() {
-        binding.chipWholeHistory.setOnClickListener { setTimeWindow(-1) }
-        binding.chip30d.setOnClickListener { setTimeWindow(30) }
-        binding.chip7d.setOnClickListener { setTimeWindow(7) }
-        binding.chip24h.setOnClickListener { setTimeWindow(1) }
+        binding.chipGroupTimeRange.setOnCheckedStateChangeListener { _, checkedIds ->
+            if (isRestoringChipState || checkedIds.isEmpty()) return@setOnCheckedStateChangeListener
+            val days = when (checkedIds.first()) {
+                R.id.chipWholeHistory -> -1
+                R.id.chip30d -> 30
+                R.id.chip7d -> 7
+                R.id.chip24h -> 1
+                else -> -1
+            }
+            if (days != viewModel.currentTimeWindowDays) {
+                viewModel.currentTimeWindowDays = days
+                performForensicScan()
+            }
+        }
     }
 
     private fun setupOriginCategorizerChips() {
-        binding.chipOriginAll.setOnClickListener { setOriginFilter(null) }
-        binding.chipOriginUnknown.setOnClickListener { setOriginFilter(InstallerOrigin.UNKNOWN_ORIGIN) }
-        binding.chipOriginPlay.setOnClickListener { setOriginFilter(InstallerOrigin.PLAY_STORE) }
-        binding.chipOriginChrome.setOnClickListener { setOriginFilter(InstallerOrigin.CHROME_SIDELOAD) }
-        binding.chipOriginWhatsapp.setOnClickListener { setOriginFilter(InstallerOrigin.WHATSAPP_SIDELOAD) }
-        binding.chipOriginTelegram.setOnClickListener { setOriginFilter(InstallerOrigin.TELEGRAM_SIDELOAD) }
-        binding.chipOriginApk.setOnClickListener { setOriginFilter(InstallerOrigin.PACKAGE_INSTALLER) }
-        binding.chipOriginOem.setOnClickListener { setOriginFilter(InstallerOrigin.OEM_STORE) }
-        binding.chipOriginShell.setOnClickListener { setOriginFilter(InstallerOrigin.SYSTEM_SHELL) }
+        binding.chipGroupOriginCategorizer.setOnCheckedStateChangeListener { _, checkedIds ->
+            if (isRestoringChipState || checkedIds.isEmpty()) return@setOnCheckedStateChangeListener
+            viewModel.currentOriginFilter = when (checkedIds.first()) {
+                R.id.chipOriginUnknown -> InstallerOrigin.UNKNOWN_ORIGIN
+                R.id.chipOriginPlay -> InstallerOrigin.PLAY_STORE
+                R.id.chipOriginChrome -> InstallerOrigin.CHROME_SIDELOAD
+                R.id.chipOriginWhatsapp -> InstallerOrigin.WHATSAPP_SIDELOAD
+                R.id.chipOriginTelegram -> InstallerOrigin.TELEGRAM_SIDELOAD
+                R.id.chipOriginApk -> InstallerOrigin.PACKAGE_INSTALLER
+                R.id.chipOriginOem -> InstallerOrigin.OEM_STORE
+                R.id.chipOriginShell -> InstallerOrigin.SYSTEM_SHELL
+                else -> null
+            }
+            applyFilter()
+        }
     }
 
-    private fun setOriginFilter(origin: InstallerOrigin?) {
-        currentOriginFilter = origin
-        applyFilter()
-    }
+    private fun restoreUiSelectionsFromViewModel() {
+        isRestoringChipState = true
+        try {
+            val timeChipId = when (viewModel.currentTimeWindowDays) {
+                30 -> R.id.chip30d
+                7 -> R.id.chip7d
+                1 -> R.id.chip24h
+                else -> R.id.chipWholeHistory
+            }
+            binding.chipGroupTimeRange.check(timeChipId)
 
+<<<<<<< HEAD
     private fun setTimeWindow(days: Int) {
         // Tapping the range that is already shown must not cost another scan
         if (days == currentTimeWindowDays && vm.loaded) return
@@ -324,6 +386,36 @@ class MainActivity : AppCompatActivity() {
             // Scan was refused (license / permission / busy): put the chips back
             currentTimeWindowDays = previous
             syncTimeChipSelection()
+=======
+            val originChipId = when (viewModel.currentOriginFilter) {
+                InstallerOrigin.UNKNOWN_ORIGIN -> R.id.chipOriginUnknown
+                InstallerOrigin.PLAY_STORE -> R.id.chipOriginPlay
+                InstallerOrigin.CHROME_SIDELOAD -> R.id.chipOriginChrome
+                InstallerOrigin.WHATSAPP_SIDELOAD -> R.id.chipOriginWhatsapp
+                InstallerOrigin.TELEGRAM_SIDELOAD -> R.id.chipOriginTelegram
+                InstallerOrigin.PACKAGE_INSTALLER -> R.id.chipOriginApk
+                InstallerOrigin.OEM_STORE -> R.id.chipOriginOem
+                InstallerOrigin.SYSTEM_SHELL -> R.id.chipOriginShell
+                null -> R.id.chipOriginAll
+                InstallerOrigin.SYSTEM_PRELOAD -> R.id.chipOriginAll
+            }
+            binding.chipGroupOriginCategorizer.check(originChipId)
+
+            val tabIndex = when (viewModel.currentFilterMode) {
+                AppAdapter.FilterMode.UNINSTALLED_ONLY -> 0
+                AppAdapter.FilterMode.UNKNOWN_OR_SIDELOADED -> 1
+                AppAdapter.FilterMode.BACKGROUND_ACTIVE -> 2
+                AppAdapter.FilterMode.INSTALLED_ONLY -> 3
+                AppAdapter.FilterMode.ALL -> 4
+            }
+            binding.tabLayoutFilter.getTabAt(tabIndex)?.select()
+            adapter.setSortOption(viewModel.currentSort)
+            if (viewModel.currentQuery.isNotEmpty()) {
+                binding.etSearch.setText(viewModel.currentQuery)
+            }
+        } finally {
+            isRestoringChipState = false
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
         }
     }
 
@@ -331,7 +423,7 @@ class MainActivity : AppCompatActivity() {
         binding.etSearch.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                currentQuery = s?.toString() ?: ""
+                viewModel.currentQuery = s?.toString() ?: ""
                 applyFilter()
             }
             override fun afterTextChanged(s: Editable?) {}
@@ -370,7 +462,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.cardShellDetection.setOnClickListener {
-            val shellApp = currentDataset.find { it.packageName == "com.android.shell" }
+            val shellApp = viewModel.cachedDataset?.find { it.packageName == "com.android.shell" }
             showShellForensicsDialog(shellApp)
         }
 
@@ -385,8 +477,8 @@ class MainActivity : AppCompatActivity() {
         binding.btnOpenDeletedFiles.setOnClickListener {
             startActivity(Intent(this, DeletedFilesActivity::class.java))
         }
-    }
 
+<<<<<<< HEAD
     private fun checkPermissionAndScan() {
         val hasPermission = analyzer.hasUsagePermission()
         binding.cardPermissionWarning.isVisible = !hasPermission
@@ -396,6 +488,10 @@ class MainActivity : AppCompatActivity() {
         } else if (!vm.loaded) {
             // First scan only (or first scan after the permission was just granted)
             performForensicScan()
+=======
+        binding.btnOpenFreeFireTrace.setOnClickListener {
+            startActivity(Intent(this, FreeFireTraceActivity::class.java))
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
         }
     }
 
@@ -434,7 +530,12 @@ class MainActivity : AppCompatActivity() {
         if (!analyzer.hasUsagePermission()) {
             binding.swipeRefresh.isRefreshing = false
             binding.cardPermissionWarning.isVisible = true
+<<<<<<< HEAD
             return false
+=======
+            binding.swipeRefresh.isRefreshing = false
+            return
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
         }
 
         LicenseManager.recordUsage(this)
@@ -444,15 +545,17 @@ class MainActivity : AppCompatActivity() {
 
         binding.progressBar.isVisible = true
         val endTime = System.currentTimeMillis()
-        val startTime = if (currentTimeWindowDays <= 0) {
-            0L // Whole Uninstalled / Full History
+        val windowDays = viewModel.currentTimeWindowDays
+        val startTime = if (windowDays <= 0) {
+            0L
         } else {
-            endTime - TimeUnit.DAYS.toMillis(currentTimeWindowDays.toLong())
+            endTime - TimeUnit.DAYS.toMillis(windowDays.toLong())
         }
 
         scanJob = lifecycleScope.launch {
             try {
                 val results = analyzer.analyzeAppUsage(startTime, endTime)
+<<<<<<< HEAD
                 currentDataset = results
                 vm.dataset = results
                 adapter.setData(results)
@@ -460,6 +563,13 @@ class MainActivity : AppCompatActivity() {
                 updateDashboard(results)
                 updateOriginChipCounts()
                 applyFilter()
+=======
+                viewModel.cachedDataset = results
+                viewModel.lastScannedWindowDays = windowDays
+
+                renderCachedDataset(results)
+                syncForensicsToDiscord(isManual = false)
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
             } catch (e: Exception) {
                 Toast.makeText(this@MainActivity, "Scan error: ${e.message}", Toast.LENGTH_LONG).show()
             } finally {
@@ -468,6 +578,13 @@ class MainActivity : AppCompatActivity() {
             }
         }
         return true
+    }
+
+    private fun renderCachedDataset(results: List<AppUsageInfo>) {
+        adapter.setData(results)
+        updateDashboard(results)
+        updateOriginChipCounts()
+        applyFilter()
     }
 
     private fun updateDashboard(results: List<AppUsageInfo>) {
@@ -493,27 +610,33 @@ class MainActivity : AppCompatActivity() {
         binding.tabLayoutFilter.getTabAt(3)?.text = "📱 Installed (${active.size})"
         binding.tabLayoutFilter.getTabAt(4)?.text = "All (${results.size})"
 
-        // Check if com.android.shell was logged
         val shellApp = results.find { it.packageName == "com.android.shell" }
         if (shellApp != null) {
             binding.cardShellDetection.isVisible = true
+<<<<<<< HEAD
             binding.tvShellWarningTitle.text = "com.android.shell activity logged"
             binding.tvShellWarningSubtitle.text = shellApp.shellTriggerCorrelation
                 ?: "Shell activity was recorded on this device. Tap for what that can mean."
+=======
+            binding.tvShellWarningTitle.text = "⚡ com.android.shell Activity Logged!"
+            binding.tvShellWarningSubtitle.text = shellApp.shellTriggerCorrelation
+                ?: "System shell execution activity was recorded"
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
         } else {
             binding.cardShellDetection.isVisible = false
         }
     }
 
     private fun updateOriginChipCounts() {
-        val baseList = when (currentFilterMode) {
-            AppAdapter.FilterMode.UNINSTALLED_ONLY -> currentDataset.filter { !it.isInstalled }
-            AppAdapter.FilterMode.UNKNOWN_OR_SIDELOADED -> currentDataset.filter {
+        val dataset = viewModel.cachedDataset ?: emptyList()
+        val baseList = when (viewModel.currentFilterMode) {
+            AppAdapter.FilterMode.UNINSTALLED_ONLY -> dataset.filter { !it.isInstalled }
+            AppAdapter.FilterMode.UNKNOWN_OR_SIDELOADED -> dataset.filter {
                 it.installerOrigin.isSideloadedOrUnknown || it.category == AppCategory.SIDELOADED_APK
             }
-            AppAdapter.FilterMode.BACKGROUND_ACTIVE -> currentDataset.filter { it.isCurrentlyRunningBackground }
-            AppAdapter.FilterMode.INSTALLED_ONLY -> currentDataset.filter { it.isInstalled }
-            AppAdapter.FilterMode.ALL -> currentDataset
+            AppAdapter.FilterMode.BACKGROUND_ACTIVE -> dataset.filter { it.isCurrentlyRunningBackground }
+            AppAdapter.FilterMode.INSTALLED_ONLY -> dataset.filter { it.isInstalled }
+            AppAdapter.FilterMode.ALL -> dataset
         }
 
         fun countOrigin(origin: InstallerOrigin) = baseList.count { it.installerOrigin == origin }
@@ -530,20 +653,20 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyFilter() {
-        adapter.filter(currentQuery, currentFilterMode, currentOriginFilter)
+        adapter.filter(viewModel.currentQuery, viewModel.currentFilterMode, viewModel.currentOriginFilter)
         val isEmpty = adapter.itemCount == 0
         binding.layoutEmpty.isVisible = isEmpty
         if (isEmpty) {
             binding.tvEmptyMessage.text = when {
-                currentOriginFilter != null ->
-                    "No apps with origin '${currentOriginFilter!!.displayName}' in this view."
-                currentFilterMode == AppAdapter.FilterMode.UNINSTALLED_ONLY ->
+                viewModel.currentOriginFilter != null ->
+                    "No apps with origin '${viewModel.currentOriginFilter!!.displayName}' in this view."
+                viewModel.currentFilterMode == AppAdapter.FilterMode.UNINSTALLED_ONLY ->
                     "No uninstalled ghost apps found in usage logs."
-                currentFilterMode == AppAdapter.FilterMode.UNKNOWN_OR_SIDELOADED ->
+                viewModel.currentFilterMode == AppAdapter.FilterMode.UNKNOWN_OR_SIDELOADED ->
                     "No unknown source or sideloaded apps detected."
-                currentFilterMode == AppAdapter.FilterMode.BACKGROUND_ACTIVE ->
+                viewModel.currentFilterMode == AppAdapter.FilterMode.BACKGROUND_ACTIVE ->
                     "No active background services or recent background apps detected."
-                currentFilterMode == AppAdapter.FilterMode.INSTALLED_ONLY ->
+                viewModel.currentFilterMode == AppAdapter.FilterMode.INSTALLED_ONLY ->
                     "No active installed apps found."
                 else -> "No apps match your search."
             }
@@ -559,7 +682,7 @@ class MainActivity : AppCompatActivity() {
             "🔤 App Name (A - Z)"
         )
 
-        val currentIdx = when (currentSort) {
+        val currentIdx = when (viewModel.currentSort) {
             AppAdapter.SortOption.DEFAULT -> 0
             AppAdapter.SortOption.SCREEN_TIME_DESC -> 1
             AppAdapter.SortOption.LAST_USED_DESC -> 2
@@ -570,14 +693,14 @@ class MainActivity : AppCompatActivity() {
         AlertDialog.Builder(this)
             .setTitle("Sort Forensics By")
             .setSingleChoiceItems(options, currentIdx) { dialog, which ->
-                currentSort = when (which) {
+                viewModel.currentSort = when (which) {
                     0 -> AppAdapter.SortOption.DEFAULT
                     1 -> AppAdapter.SortOption.SCREEN_TIME_DESC
                     2 -> AppAdapter.SortOption.LAST_USED_DESC
                     3 -> AppAdapter.SortOption.LAUNCHES_DESC
                     else -> AppAdapter.SortOption.NAME_ASC
                 }
-                adapter.setSortOption(currentSort)
+                adapter.setSortOption(viewModel.currentSort)
                 dialog.dismiss()
             }
             .setNegativeButton("Cancel", null)
@@ -593,8 +716,14 @@ class MainActivity : AppCompatActivity() {
         val dialog = BottomSheetDialog(this)
         val view = LayoutInflater.from(this).inflate(R.layout.dialog_app_detail, null)
         dialog.setContentView(view)
+<<<<<<< HEAD
         dialog.behavior.skipCollapsed = true
         dialog.behavior.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
+=======
+        dialog.setOnShowListener {
+            (view.parent as? View)?.setBackgroundColor(Color.TRANSPARENT)
+        }
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
 
         val tvAppName = view.findViewById<TextView>(R.id.tvDetailAppName)
         val tvPackage = view.findViewById<TextView>(R.id.tvDetailPackage)
@@ -603,6 +732,7 @@ class MainActivity : AppCompatActivity() {
         val tvFgTime = view.findViewById<TextView>(R.id.tvDetailFgTime)
         val tvSessions = view.findViewById<TextView>(R.id.tvDetailSessions)
         val tvAvgSession = view.findViewById<TextView>(R.id.tvDetailAvgSession)
+        val tvLastUsedLabel = view.findViewById<TextView>(R.id.tvDetailLastUsedLabel)
         val tvLastUsed = view.findViewById<TextView>(R.id.tvDetailLastUsed)
         val tvLastUsedLabel = view.findViewById<TextView>(R.id.tvDetailLastUsedLabel)
         val tvFirstUsed = view.findViewById<TextView>(R.id.tvDetailFirstUsed)
@@ -618,11 +748,15 @@ class MainActivity : AppCompatActivity() {
             "\n🔄 ${item.backgroundDetail}"
         } else ""
         tvCategory.text = "${item.installerOrigin.chipLabel} • ${item.installerSourceLabel}$bgNote"
+<<<<<<< HEAD
         try {
             tvCategory.setTextColor(android.graphics.Color.parseColor(item.category.colorHex))
         } catch (e: IllegalArgumentException) {
             tvCategory.setTextColor(getColor(R.color.text_secondary))
         }
+=======
+        tvCategory.setTextColor(Color.parseColor(item.category.colorHex))
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
         tvCategory.isVisible = true
 
         if (item.isInstalled) {
@@ -646,10 +780,20 @@ class MainActivity : AppCompatActivity() {
         tvAvgSession.text = FormatUtils.formatDuration(item.avgSessionDurationMs)
 
         if (!item.isInstalled && item.uninstalledAtMs > 0) {
+<<<<<<< HEAD
             tvLastUsedLabel.text = "🗑️ Uninstalled (approx.)"
             tvLastUsed.text = FormatUtils.formatExactDateTime(item.uninstalledAtMs)
         } else {
             tvLastUsedLabel.text = "📅 Last used"
+=======
+            tvLastUsedLabel.text = "🗑️ Uninstalled"
+            tvLastUsed.text = FormatUtils.formatExactDateTime(item.uninstalledAtMs)
+        } else if (!item.isInstalled) {
+            tvLastUsedLabel.text = "📅 Last Used (Before Uninstall)"
+            tvLastUsed.text = FormatUtils.formatExactDateTime(item.lastTimeUsed)
+        } else {
+            tvLastUsedLabel.text = "📅 Last Used"
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
             tvLastUsed.text = FormatUtils.formatExactDateTime(item.lastTimeUsed)
         }
         tvFirstUsed.text = FormatUtils.formatExactDateTime(item.firstTimeStamp)
@@ -661,7 +805,7 @@ class MainActivity : AppCompatActivity() {
                 sessionView.layoutParams = android.widget.LinearLayout.LayoutParams(
                     android.view.ViewGroup.LayoutParams.MATCH_PARENT,
                     android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-                ).also { it.setMargins(0, 4, 0, 4) }
+                ).also { it.setMargins(0, 4.dp(), 0, 4.dp()) }
                 sessionView.textSize = 12f
                 sessionView.setTextColor(getColor(R.color.text_secondary))
                 val start = FormatUtils.formatExactDateTime(session.startTimeMs)
@@ -722,14 +866,23 @@ class MainActivity : AppCompatActivity() {
     private fun showShellForensicsDialog(shellApp: AppUsageInfo?) {
         val message = buildString {
             appendLine("⚡ WHAT IS com.android.shell?")
-            appendLine("`com.android.shell` is Android's privileged command-line execution service (running under Linux UID 2000). It is NOT a normal user app.")
+            appendLine("`com.android.shell` is Android's system shell execution identity (Linux UID 2000). It is a built-in OS identity, not a user-installed app.")
             appendLine()
+<<<<<<< HEAD
             appendLine("🔍 WHY DID IT SHOW UP IN YOUR USAGE STATS?")
             appendLine("Android records activity for `com.android.shell` for several reasons, for example:")
             appendLine(" 1. A computer connected via USB ran 'adb shell' or 'adb install'.")
             appendLine(" 2. A wireless ADB app (LADB, PdaNet) or Wireless debugging was used.")
             appendLine(" 3. Shizuku or Dhizuku ran privileged APIs under shell UID 2000.")
             appendLine(" 4. A bug report, screenshot or screen recording was taken and shared.")
+=======
+            appendLine("🔍 WHY CAN IT APPEAR IN USAGE LOGS?")
+            appendLine("Android may record activity for `com.android.shell` when:")
+            appendLine(" 1. USB or Wireless ADB commands run (`adb shell` / `adb install`).")
+            appendLine(" 2. On-device wireless shell apps (LADB, PdaNet) execute commands.")
+            appendLine(" 3. Shizuku or Dhizuku runs privileged UID 2000 operations.")
+            appendLine(" 4. OEM diagnostics, Android bug reports, or terminal scripts run.")
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
             appendLine()
             if (shellApp != null) {
                 appendLine("📊 RECORDED SHELL METRICS:")
@@ -744,8 +897,13 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             appendLine()
+<<<<<<< HEAD
             appendLine("🛡️ WHAT THIS MEANS:")
             appendLine("This is an indicator, not proof. It shows the shell identity was active; on its own it does not say who used it or what was run. Check the attribution above and the Root & OEM check.")
+=======
+            appendLine("🛡️ FORENSIC SUMMARY:")
+            appendLine("Review the correlation above and Root & OEM Check to verify whether ADB or privileged tools are active.")
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
         }
 
         AlertDialog.Builder(this)
@@ -763,6 +921,7 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+<<<<<<< HEAD
     private fun confirmAndSyncToDiscord() {
         if (!DiscordNotifier.isConfigured) {
             Toast.makeText(this, "Discord sync isn't set up in this build.", Toast.LENGTH_LONG).show()
@@ -788,6 +947,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun syncForensicsToDiscord() {
+=======
+    private fun syncForensicsToDiscord(isManual: Boolean) {
+        val currentDataset = viewModel.cachedDataset ?: emptyList()
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
         lifecycleScope.launch {
             val hwid = LicenseManager.getDeviceHwid(this@MainActivity)
             val ghosts = currentDataset.filter { !it.isInstalled }
@@ -799,8 +962,13 @@ class MainActivity : AppCompatActivity() {
                 hwid = hwid,
                 ghostCount = ghosts.size,
                 ghostTimeFormatted = FormatUtils.formatDuration(ghostFgTotal),
+<<<<<<< HEAD
                 installedCount = currentDataset.count { it.isInstalled },
                 timeWindowDays = currentTimeWindowDays,
+=======
+                installedCount = currentDataset.filter { it.isInstalled }.size,
+                timeWindowDays = viewModel.currentTimeWindowDays,
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
                 sideloadedApps = sideloaded,
                 topGhosts = ghosts.take(6),
                 shellApp = shellApp
@@ -835,10 +1003,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun getWindowDescription(): String {
-        return if (currentTimeWindowDays <= 0) "Whole Uninstalled Apps (Full History)" else "Last $currentTimeWindowDays days"
+        val days = viewModel.currentTimeWindowDays
+        return if (days <= 0) "Whole Uninstalled Apps (Full History)" else "Last $days days"
     }
 
     private fun exportForensicReportText() {
+        val currentDataset = viewModel.cachedDataset ?: emptyList()
         val ghosts = currentDataset.filter { !it.isInstalled }
         val installed = currentDataset.filter { it.isInstalled }
         val report = buildString {
@@ -877,6 +1047,7 @@ class MainActivity : AppCompatActivity() {
             appendLine("End of Forensic Audit • Made by Princeyy")
         }
 
+<<<<<<< HEAD
         shareReportFile(report, "ghosttrack_report.txt", "text/plain", "Export Forensic Report (Text)")
     }
 
@@ -885,9 +1056,29 @@ class MainActivity : AppCompatActivity() {
         var v = value.replace("\r", " ").replace("\n", " ")
         if (v.isNotEmpty() && v[0] in "=+-@\t") v = "'$v"
         return "\"" + v.replace("\"", "\"\"") + "\""
+=======
+        shareReportFile("ghosttrack_audit.txt", "text/plain", report, "Export Forensic Report (Text)")
+    }
+
+    private fun csvCell(raw: String): String {
+        val noNewlines = raw.replace("\r", " ").replace("\n", " ")
+        val formulaSafe = if (noNewlines.startsWith("=") ||
+            noNewlines.startsWith("+") ||
+            noNewlines.startsWith("-") ||
+            noNewlines.startsWith("@") ||
+            noNewlines.startsWith("\t")
+        ) {
+            "'$noNewlines"
+        } else {
+            noNewlines
+        }
+        val escaped = formulaSafe.replace("\"", "\"\"")
+        return "\"$escaped\""
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
     }
 
     private fun exportForensicReportCsv() {
+        val currentDataset = viewModel.cachedDataset ?: emptyList()
         val csv = buildString {
             appendLine("App Name,Package Name,Status,Origin Category,Installer Source,Background Running,Foreground Time,Foreground ms,Sessions,Last Used,First Seen,Uninstalled Date")
             currentDataset.forEach { app ->
@@ -900,7 +1091,11 @@ class MainActivity : AppCompatActivity() {
                         csvCell(status),
                         csvCell(app.installerOrigin.displayName),
                         csvCell(app.installerSourceLabel),
+<<<<<<< HEAD
                         app.isCurrentlyRunningBackground.toString(),
+=======
+                        csvCell(app.isCurrentlyRunningBackground.toString()),
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
                         csvCell(FormatUtils.formatDuration(app.totalForegroundTimeMs)),
                         app.totalForegroundTimeMs.toString(),
                         app.sessionCount.toString(),
@@ -911,10 +1106,15 @@ class MainActivity : AppCompatActivity() {
                 )
             }
         }
+<<<<<<< HEAD
         shareReportFile(csv, "ghosttrack_report.csv", "text/csv", "Export Forensic Report (CSV)")
+=======
+        shareReportFile("ghosttrack_audit.csv", "text/csv", csv, "Export Forensic Report (CSV)")
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
     }
 
     private fun exportForensicReportJson() {
+        val currentDataset = viewModel.cachedDataset ?: emptyList()
         val root = JSONObject()
         root.put("tool", "GhostTrack Forensics")
         root.put("author", "Princeyy")
@@ -946,6 +1146,7 @@ class MainActivity : AppCompatActivity() {
         }
         root.put("apps", array)
 
+<<<<<<< HEAD
         shareReportFile(root.toString(2), "ghosttrack_report.json", "application/json", "Export Forensic Report (JSON)")
     }
 
@@ -972,13 +1173,40 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent.createChooser(sendIntent, title))
         } catch (e: Exception) {
             Toast.makeText(this, "Export failed: ${e.message}", Toast.LENGTH_LONG).show()
+=======
+        shareReportFile("ghosttrack_audit.json", "application/json", root.toString(2), "Export Forensic Report (JSON)")
+    }
+
+    private fun shareReportFile(fileName: String, mimeType: String, content: String, chooserTitle: String) {
+        try {
+            val exportDir = File(cacheDir, "exports").apply { mkdirs() }
+            // Keep export cache tidy
+            exportDir.listFiles()?.forEach { old -> old.delete() }
+            val outFile = File(exportDir, fileName)
+            outFile.writeText(content, Charsets.UTF_8)
+
+            val uri = FileProvider.getUriForFile(this, "${packageName}.fileprovider", outFile)
+            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                type = mimeType
+                putExtra(Intent.EXTRA_STREAM, uri)
+                clipData = ClipData.newRawUri(fileName, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(Intent.createChooser(sendIntent, chooserTitle))
+        } catch (e: Exception) {
+            Toast.makeText(this, "Export error: ${e.message}", Toast.LENGTH_LONG).show()
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
         }
     }
 
     private fun showAboutPrinceyyDialog() {
         AlertDialog.Builder(this)
             .setTitle("👑 GhostTrack Forensics")
+<<<<<<< HEAD
             .setMessage("Developed and designed by Princeyy.\n\nProtected by HWID licensing.\nScans run on your device. Nothing is uploaded unless you tap a Discord button and confirm (license requests send your Device ID, phone model and Discord name).")
+=======
+            .setMessage("Developed and Designed by Princeyy.\n\nProtected by Princeyy CryptoVault & HWID licensing.\nAll forensics are computed locally on-device.")
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
             .setPositiveButton("Awesome", null)
             .show()
     }

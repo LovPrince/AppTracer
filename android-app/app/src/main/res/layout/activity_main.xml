@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
+<<<<<<< HEAD
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+=======
+<FrameLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
@@ -11,17 +16,33 @@
         android:layout_height="match_parent"
         android:orientation="vertical">
 
+<<<<<<< HEAD
         <!-- Pinned header: title + actions. Kept short so it never wraps on small phones. -->
         <LinearLayout
             android:id="@+id/layoutHeader"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+=======
+        <!-- Pinned Top Header Bar (Title + 48dp Action Buttons) -->
+        <LinearLayout
+            android:id="@+id/headerBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@color/bg_main"
+            android:orientation="horizontal"
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingStart="16dp"
+<<<<<<< HEAD
             android:paddingTop="6dp"
             android:paddingEnd="8dp"
             android:paddingBottom="6dp">
+=======
+            android:paddingEnd="8dp"
+            android:paddingTop="10dp"
+            android:paddingBottom="8dp">
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
 
             <LinearLayout
                 android:layout_width="0dp"
@@ -37,8 +58,10 @@
                     android:maxLines="1"
                     android:text="GhostTrack"
                     android:textColor="@color/white"
-                    android:textSize="22sp"
-                    android:textStyle="bold" />
+                    android:textSize="21sp"
+                    android:textStyle="bold"
+                    android:maxLines="1"
+                    android:ellipsize="end" />
 
                 <TextView
                     android:layout_width="match_parent"
@@ -47,6 +70,7 @@
                     android:maxLines="1"
                     android:text="Uninstalled &amp; origin forensics"
                     android:textColor="@color/text_secondary"
+<<<<<<< HEAD
                     android:textSize="12sp" />
             </LinearLayout>
 
@@ -325,10 +349,63 @@
                     android:layout_height="wrap_content"
                     android:text="🕵️"
                     android:textSize="20sp" />
+=======
+                    android:textSize="11sp"
+                    android:maxLines="1"
+                    android:ellipsize="end" />
+            </LinearLayout>
 
+            <ImageButton
+                android:id="@+id/btnSyncDiscord"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:src="@drawable/ic_send_sync"
+                android:scaleType="center"
+                app:tint="@color/princeyy_gold"
+                android:contentDescription="Sync Audit to Discord" />
+
+            <ImageButton
+                android:id="@+id/btnSortOptions"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:src="@drawable/ic_sort"
+                android:scaleType="center"
+                app:tint="@color/text_primary"
+                android:contentDescription="Sort Forensics" />
+
+            <ImageButton
+                android:id="@+id/btnExportReport"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:src="@drawable/ic_share_export"
+                android:scaleType="center"
+                app:tint="@color/text_primary"
+                android:contentDescription="Export Report" />
+        </LinearLayout>
+
+        <!-- Scrollable Dashboard + Pinned Tabs/Search + RecyclerView -->
+        <androidx.coordinatorlayout.widget.CoordinatorLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:background="@color/bg_main">
+
+            <com.google.android.material.appbar.AppBarLayout
+                android:id="@+id/appBarLayout"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@color/bg_main"
+                app:elevation="0dp">
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
+
+                <!-- SCROLLABLE SECTION: License Row, Stats, Tools, Shell Alert, Filter Chips -->
                 <LinearLayout
-                    android:layout_width="0dp"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+<<<<<<< HEAD
                     android:layout_marginStart="10dp"
                     android:layout_weight="1"
                     android:orientation="vertical">
@@ -351,9 +428,698 @@
                         android:text="Bootloader, SELinux, ADB"
                         android:textColor="@color/text_secondary"
                         android:textSize="11sp" />
-                </LinearLayout>
-            </LinearLayout>
+=======
+                    android:orientation="vertical"
+                    app:layout_scrollFlags="scroll">
 
+                    <!-- Active VIP License Status Row (with Made by Princeyy badge) -->
+                    <LinearLayout
+                        android:id="@+id/layoutLicenseStatus"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="#161F33"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="12dp"
+                        android:paddingTop="6dp"
+                        android:paddingBottom="6dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/tvLicenseStatusText"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="👑 VIP Active • ⏳ Lifetime"
+                            android:textColor="#38BDF8"
+                            android:textSize="11sp"
+                            android:textStyle="bold"
+                            android:maxLines="1"
+                            android:ellipsize="end" />
+
+                        <TextView
+                            android:id="@+id/tvLicenseUsesText"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="8dp"
+                            android:text="🔄 Unlimited"
+                            android:textColor="@color/princeyy_gold"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+
+                        <LinearLayout
+                            android:id="@+id/layoutPrinceyyBadge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/bg_badge_developer"
+                            android:foreground="?attr/selectableItemBackground"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center"
+                            android:orientation="horizontal"
+                            android:paddingStart="8dp"
+                            android:paddingTop="3dp"
+                            android:paddingEnd="8dp"
+                            android:paddingBottom="3dp">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="👑 Made by Princeyy"
+                                android:textColor="#E9D5FF"
+                                android:textSize="10sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <!-- Permission Alert Banner -->
+                    <androidx.cardview.widget.CardView
+                        android:id="@+id/cardPermissionWarning"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_margin="12dp"
+                        app:cardCornerRadius="14dp"
+                        app:cardElevation="2dp"
+                        app:cardBackgroundColor="#3B141E"
+                        android:visibility="gone"
+                        tools:visibility="visible">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical"
+                            android:padding="16dp">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="⚠️ Usage Access Permission Required"
+                                android:textColor="#FCA5A5"
+                                android:textSize="15sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:text="To detect apps uninstalled before or after installing GhostTrack, Android requires Usage Access. Please grant permission in system settings."
+                                android:textColor="#F3F4F6"
+                                android:textSize="12sp" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnGrantPermission"
+                                android:layout_width="wrap_content"
+                                android:layout_height="48dp"
+                                android:layout_marginTop="10dp"
+                                android:backgroundTint="@color/ghost_red"
+                                android:text="Enable Usage Access"
+                                android:textAllCaps="false"
+                                android:textSize="12sp"
+                                android:textColor="@color/white"
+                                app:cornerRadius="8dp" />
+                        </LinearLayout>
+                    </androidx.cardview.widget.CardView>
+
+                    <!-- Forensics Overview Stats Dashboard -->
+                    <LinearLayout
+                        android:id="@+id/layoutDashboard"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        android:paddingTop="8dp"
+                        android:paddingBottom="6dp">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:layout_marginEnd="6dp"
+                            android:background="@drawable/bg_card_ghost"
+                            android:orientation="vertical"
+                            android:padding="12dp">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="👻 Uninstalled"
+                                android:textColor="@color/ghost_red_light"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvGhostCount"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="0"
+                                android:textColor="@color/white"
+                                android:textSize="22sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvGhostTime"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="0s screen time"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="11sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:layout_marginStart="6dp"
+                            android:background="@drawable/bg_rounded_card"
+                            android:orientation="vertical"
+                            android:padding="12dp">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="📱 Active Apps"
+                                android:textColor="@color/secondary"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvInstalledCount"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="0"
+                                android:textColor="@color/white"
+                                android:textSize="22sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvActiveTime"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="0s screen time"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="11sp" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <!-- Forensic Tools Row: Tamper & 30d Deleted Files -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        android:paddingTop="2dp"
+                        android:paddingBottom="4dp">
+
+                        <LinearLayout
+                            android:id="@+id/btnOpenTamperDetection"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:layout_marginEnd="6dp"
+                            android:minHeight="48dp"
+                            android:background="@drawable/bg_rounded_card"
+                            android:foreground="?attr/selectableItemBackground"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:padding="10dp"
+                            android:clickable="true"
+                            android:focusable="true">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="🕵️"
+                                android:textSize="18sp" />
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:layout_marginStart="8dp"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="Root &amp; OEM Check"
+                                    android:textColor="@color/white"
+                                    android:textSize="12sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="SELinux, ADB &amp; Log Gap"
+                                    android:textColor="@color/text_secondary"
+                                    android:textSize="10sp"
+                                    android:maxLines="1"
+                                    android:ellipsize="end" />
+                            </LinearLayout>
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:id="@+id/btnOpenDeletedFiles"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:layout_marginStart="6dp"
+                            android:minHeight="48dp"
+                            android:background="@drawable/bg_rounded_card"
+                            android:foreground="?attr/selectableItemBackground"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:padding="10dp"
+                            android:clickable="true"
+                            android:focusable="true">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="📄"
+                                android:textSize="18sp" />
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:layout_marginStart="8dp"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="30d Deleted Files"
+                                    android:textColor="@color/white"
+                                    android:textSize="12sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="Docs, APKs, ZIPs (No Media)"
+                                    android:textColor="@color/text_secondary"
+                                    android:textSize="10sp"
+                                    android:maxLines="1"
+                                    android:ellipsize="end" />
+                            </LinearLayout>
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <!-- Real-Time Free Fire India / MAX BG Runner Trace Quick Launch -->
+                    <LinearLayout
+                        android:id="@+id/btnOpenFreeFireTrace"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_marginEnd="12dp"
+                        android:layout_marginTop="2dp"
+                        android:layout_marginBottom="4dp"
+                        android:minHeight="48dp"
+                        android:background="@drawable/bg_rounded_card"
+                        android:foreground="?attr/selectableItemBackground"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="12dp"
+                        android:paddingTop="10dp"
+                        android:paddingEnd="12dp"
+                        android:paddingBottom="10dp"
+                        android:clickable="true"
+                        android:focusable="true">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="🎯"
+                            android:textSize="18sp" />
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:layout_marginStart="8dp"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Free Fire India / MAX Real-Time BG Trace"
+                                android:textColor="@color/white"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Live background runner &amp; co-app trace"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="10sp"
+                                android:maxLines="1"
+                                android:ellipsize="end" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="LIVE →"
+                            android:textColor="@color/secondary"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <!-- Android System Shell & ADB Trigger Attribution Card -->
+                    <LinearLayout
+                        android:id="@+id/cardShellDetection"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_marginEnd="12dp"
+                        android:layout_marginTop="2dp"
+                        android:layout_marginBottom="4dp"
+                        android:minHeight="48dp"
+                        android:background="@drawable/bg_badge_uninstalled"
+                        android:foreground="?attr/selectableItemBackground"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="14dp"
+                        android:paddingTop="10dp"
+                        android:paddingEnd="14dp"
+                        android:paddingBottom="10dp"
+                        android:visibility="gone"
+                        tools:visibility="visible">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="⚡"
+                            android:textSize="20sp" />
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:layout_marginStart="10dp"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/tvShellWarningTitle"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="com.android.shell Activity Detected!"
+                                android:textColor="#FCA5A5"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvShellWarningSubtitle"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="System shell activity recorded on this device"
+                                android:textColor="#FECACA"
+                                android:textSize="11sp" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="EXPLAIN →"
+                            android:textColor="#EF4444"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <!-- History Scope Chips (scrolls away with dashboard) -->
+                    <HorizontalScrollView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:scrollbars="none"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        android:paddingTop="4dp"
+                        android:paddingBottom="2dp">
+
+                        <com.google.android.material.chip.ChipGroup
+                            android:id="@+id/chipGroupTimeRange"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            app:singleSelection="true"
+                            app:selectionRequired="true">
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipWholeHistory"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:checked="true"
+                                android:text="👻 Whole Uninstalled Apps"
+                                android:textColor="@color/white"
+                                app:checkedIconVisible="true"
+                                app:checkedIconTint="@color/white"
+                                app:chipBackgroundColor="@color/bg_chip_selector"
+                                app:chipStrokeColor="@color/stroke_chip_selector"
+                                app:chipStrokeWidth="1dp" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chip30d"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Last 30 Days"
+                                android:textColor="@color/white"
+                                app:checkedIconVisible="true"
+                                app:checkedIconTint="@color/white"
+                                app:chipBackgroundColor="@color/bg_chip_selector"
+                                app:chipStrokeColor="@color/stroke_chip_selector"
+                                app:chipStrokeWidth="1dp" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chip7d"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Last 7 Days"
+                                android:textColor="@color/white"
+                                app:checkedIconVisible="true"
+                                app:checkedIconTint="@color/white"
+                                app:chipBackgroundColor="@color/bg_chip_selector"
+                                app:chipStrokeColor="@color/stroke_chip_selector"
+                                app:chipStrokeWidth="1dp" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chip24h"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Last 24H"
+                                android:textColor="@color/white"
+                                app:checkedIconVisible="true"
+                                app:checkedIconTint="@color/white"
+                                app:chipBackgroundColor="@color/bg_chip_selector"
+                                app:chipStrokeColor="@color/stroke_chip_selector"
+                                app:chipStrokeWidth="1dp" />
+                        </com.google.android.material.chip.ChipGroup>
+                    </HorizontalScrollView>
+
+                    <!-- Installer Origin Categorizer Chips (scrolls away with dashboard) -->
+                    <HorizontalScrollView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:scrollbars="none"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        android:paddingTop="2dp"
+                        android:paddingBottom="4dp">
+
+                        <com.google.android.material.chip.ChipGroup
+                            android:id="@+id/chipGroupOriginCategorizer"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            app:singleSelection="true"
+                            app:selectionRequired="true">
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipOriginAll"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:checked="true"
+                                android:text="All Origins"
+                                android:textColor="@color/white"
+                                android:textSize="11sp"
+                                app:checkedIconVisible="true"
+                                app:checkedIconTint="@color/white"
+                                app:chipBackgroundColor="@color/bg_chip_selector"
+                                app:chipStrokeColor="@color/stroke_chip_selector"
+                                app:chipStrokeWidth="1dp" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipOriginUnknown"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="❓ Unknown / Deleted"
+                                android:textColor="@color/white"
+                                android:textSize="11sp"
+                                app:checkedIconVisible="true"
+                                app:checkedIconTint="@color/white"
+                                app:chipBackgroundColor="@color/bg_chip_selector"
+                                app:chipStrokeColor="@color/stroke_chip_selector"
+                                app:chipStrokeWidth="1dp" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipOriginPlay"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="🛡️ Play Store"
+                                android:textColor="@color/white"
+                                android:textSize="11sp"
+                                app:checkedIconVisible="true"
+                                app:checkedIconTint="@color/white"
+                                app:chipBackgroundColor="@color/bg_chip_selector"
+                                app:chipStrokeColor="@color/stroke_chip_selector"
+                                app:chipStrokeWidth="1dp" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipOriginChrome"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="🌐 Chrome Side"
+                                android:textColor="@color/white"
+                                android:textSize="11sp"
+                                app:checkedIconVisible="true"
+                                app:checkedIconTint="@color/white"
+                                app:chipBackgroundColor="@color/bg_chip_selector"
+                                app:chipStrokeColor="@color/stroke_chip_selector"
+                                app:chipStrokeWidth="1dp" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipOriginWhatsapp"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="💬 WhatsApp Side"
+                                android:textColor="@color/white"
+                                android:textSize="11sp"
+                                app:checkedIconVisible="true"
+                                app:checkedIconTint="@color/white"
+                                app:chipBackgroundColor="@color/bg_chip_selector"
+                                app:chipStrokeColor="@color/stroke_chip_selector"
+                                app:chipStrokeWidth="1dp" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipOriginTelegram"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="✈️ Telegram Side"
+                                android:textColor="@color/white"
+                                android:textSize="11sp"
+                                app:checkedIconVisible="true"
+                                app:checkedIconTint="@color/white"
+                                app:chipBackgroundColor="@color/bg_chip_selector"
+                                app:chipStrokeColor="@color/stroke_chip_selector"
+                                app:chipStrokeWidth="1dp" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipOriginApk"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="📦 APK Installer"
+                                android:textColor="@color/white"
+                                android:textSize="11sp"
+                                app:checkedIconVisible="true"
+                                app:checkedIconTint="@color/white"
+                                app:chipBackgroundColor="@color/bg_chip_selector"
+                                app:chipStrokeColor="@color/stroke_chip_selector"
+                                app:chipStrokeWidth="1dp" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipOriginOem"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="🏪 OEM Store"
+                                android:textColor="@color/white"
+                                android:textSize="11sp"
+                                app:checkedIconVisible="true"
+                                app:checkedIconTint="@color/white"
+                                app:chipBackgroundColor="@color/bg_chip_selector"
+                                app:chipStrokeColor="@color/stroke_chip_selector"
+                                app:chipStrokeWidth="1dp" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipOriginShell"
+                                style="@style/Widget.Material3.Chip.Filter"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="⚡ Shell / ADB"
+                                android:textColor="@color/white"
+                                android:textSize="11sp"
+                                app:checkedIconVisible="true"
+                                app:checkedIconTint="@color/white"
+                                app:chipBackgroundColor="@color/bg_chip_selector"
+                                app:chipStrokeColor="@color/stroke_chip_selector"
+                                app:chipStrokeWidth="1dp" />
+                        </com.google.android.material.chip.ChipGroup>
+                    </HorizontalScrollView>
+                </LinearLayout>
+
+                <!-- PINNED SECTION: Tabs + Search stay pinned below Title bar -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@color/bg_main"
+                    android:orientation="vertical">
+
+                    <com.google.android.material.tabs.TabLayout
+                        android:id="@+id/tabLayoutFilter"
+                        android:layout_width="match_parent"
+                        android:layout_height="42dp"
+                        android:background="@color/bg_main"
+                        app:tabIndicatorColor="@color/primary"
+                        app:tabSelectedTextColor="@color/white"
+                        app:tabTextColor="@color/text_secondary"
+                        app:tabMode="scrollable"
+                        app:tabGravity="start" />
+
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        android:paddingTop="6dp"
+                        android:paddingBottom="8dp">
+
+                        <EditText
+                            android:id="@+id/etSearch"
+                            android:layout_width="match_parent"
+                            android:layout_height="44dp"
+                            android:background="@drawable/bg_search_field"
+                            android:drawableStart="@drawable/ic_search"
+                            android:drawablePadding="10dp"
+                            android:hint="Search apps, packages, origins…"
+                            android:textColorHint="@color/text_muted"
+                            android:textColor="@color/white"
+                            android:textSize="13sp"
+                            android:paddingStart="14dp"
+                            android:paddingEnd="14dp"
+                            android:imeOptions="actionSearch"
+                            android:inputType="text"
+                            android:maxLines="1" />
+                    </FrameLayout>
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
+                </LinearLayout>
+            </com.google.android.material.appbar.AppBarLayout>
+
+<<<<<<< HEAD
             <LinearLayout
                 android:id="@+id/btnOpenDeletedFiles"
                 android:layout_width="0dp"
@@ -633,6 +1399,9 @@
                 </FrameLayout>
             </com.google.android.material.appbar.AppBarLayout>
 
+=======
+            <!-- Main Content List with Swipe to Refresh -->
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
             <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
                 android:id="@+id/swipeRefresh"
                 android:layout_width="match_parent"
@@ -648,16 +1417,28 @@
                         android:layout_width="match_parent"
                         android:layout_height="match_parent"
                         android:clipToPadding="false"
+<<<<<<< HEAD
                         android:paddingBottom="96dp" />
 
                     <LinearLayout
                         android:id="@+id/layoutEmpty"
                         android:layout_width="match_parent"
+=======
+                        android:paddingBottom="88dp" />
+
+                    <LinearLayout
+                        android:id="@+id/layoutEmpty"
+                        android:layout_width="wrap_content"
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
                         android:layout_height="wrap_content"
                         android:layout_gravity="center"
                         android:gravity="center"
                         android:orientation="vertical"
+<<<<<<< HEAD
                         android:padding="32dp"
+=======
+                        android:padding="24dp"
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
                         android:visibility="gone">
 
                         <TextView
@@ -669,7 +1450,11 @@
 
                         <TextView
                             android:id="@+id/tvEmptyMessage"
+<<<<<<< HEAD
                             android:layout_width="match_parent"
+=======
+                            android:layout_width="wrap_content"
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
                             android:gravity="center"
@@ -688,12 +1473,17 @@
                 </FrameLayout>
             </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
 
+<<<<<<< HEAD
+=======
+            <!-- Floating Refresh Action Button -->
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
             <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
                 android:id="@+id/fabScan"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="bottom|end"
                 android:layout_margin="16dp"
+<<<<<<< HEAD
                 android:text="Scan"
                 android:textColor="@color/white"
                 app:backgroundTint="@color/primary"
@@ -703,6 +1493,17 @@
     </LinearLayout>
 
     <!-- Full-screen license gate (covers everything while locked) -->
+=======
+                android:text="Rescan"
+                android:textColor="@color/white"
+                app:icon="@drawable/ic_refresh_sync"
+                app:iconTint="@color/white"
+                app:backgroundTint="@color/primary" />
+        </androidx.coordinatorlayout.widget.CoordinatorLayout>
+    </LinearLayout>
+
+    <!-- Full Screen License Gatekeeper Lock Screen -->
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
     <include
         android:id="@+id/viewLicenseGate"
         layout="@layout/layout_license_lock"

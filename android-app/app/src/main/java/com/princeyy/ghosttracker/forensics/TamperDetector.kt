@@ -8,9 +8,7 @@ import android.provider.Settings
 import com.princeyy.ghosttracker.util.FormatUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.BufferedReader
 import java.io.File
-import java.io.InputStreamReader
 import java.util.concurrent.TimeUnit
 
 /**
@@ -152,8 +150,9 @@ object TamperDetector {
             } catch (e: Throwable) { }
         }
 
-        // Check PATH via 'which su'
+        // Check PATH via 'which su' (bounded with timeout so it never hangs)
         for (cmd in listOf(arrayOf("/system/xbin/which", "su"), arrayOf("which", "su"))) {
+<<<<<<< HEAD
             try {
                 val output = runCommand(*cmd).first
                 if (output.isNotBlank()) {
@@ -161,6 +160,13 @@ object TamperDetector {
                     break
                 }
             } catch (e: Throwable) { }
+=======
+            val res = runCommandWithTimeout(cmd, 1500L)
+            if (res.stdout.isNotBlank()) {
+                rootSignals.add("Executed 'which su' -> found ${res.stdout.trim()}")
+                break
+            }
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
         }
 
         // Check /data/adb/modules
@@ -304,8 +310,9 @@ object TamperDetector {
             return "DISABLED 🚨 (Boot arg ro.boot.selinux=disabled)"
         }
 
-        // Probe D: Execute 'getenforce' checking BOTH stdout AND stderr
+        // Probe D: Execute 'getenforce' safely with timeout, checking stdout AND stderr
         var getenforceBlocked = false
+<<<<<<< HEAD
         try {
             val (outAll, errAll) = runCommand("getenforce")
             val out = outAll.lineSequence().firstOrNull()?.trim() ?: ""
@@ -322,6 +329,21 @@ object TamperDetector {
                 getenforceBlocked = true
             }
         } catch (e: Throwable) {
+=======
+        val enforceRes = runCommandWithTimeout(arrayOf("getenforce"), 1500L)
+        val out = enforceRes.stdout.trim()
+        val err = enforceRes.stderr.trim()
+        if (out.equals("Permissive", ignoreCase = true)) {
+            return "PERMISSIVE ⚠️ (Security policies disabled)"
+        }
+        if (out.equals("Enforcing", ignoreCase = true)) {
+            return "Enforcing ✅ (Standard secure mode)"
+        }
+        if (enforceRes.timedOut ||
+            err.contains("Permission denied", ignoreCase = true) ||
+            err.contains("Couldn't get", ignoreCase = true)
+        ) {
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
             getenforceBlocked = true
         }
 
@@ -376,7 +398,41 @@ object TamperDetector {
         return dangerous
     }
 
-    // ─── Helper: Read Android System Property ───────────────────────────────
+    // ─── Helper: Read Android System Property & Bounded Subprocess Runner ───
+    private data class CommandResult(
+        val stdout: String,
+        val stderr: String,
+        val timedOut: Boolean
+    )
+
+    private fun runCommandWithTimeout(cmd: Array<String>, timeoutMs: Long = 1500L): CommandResult {
+        var process: Process? = null
+        return try {
+            process = ProcessBuilder(*cmd).start()
+            var stdout = ""
+            var stderr = ""
+            val outThread = Thread {
+                stdout = try { process.inputStream.bufferedReader().readText() } catch (_: Throwable) { "" }
+            }
+            val errThread = Thread {
+                stderr = try { process.errorStream.bufferedReader().readText() } catch (_: Throwable) { "" }
+            }
+            outThread.start()
+            errThread.start()
+
+            val finished = process.waitFor(timeoutMs, TimeUnit.MILLISECONDS)
+            if (!finished) {
+                process.destroyForcibly()
+            }
+            outThread.join(300L)
+            errThread.join(300L)
+            CommandResult(stdout, stderr, !finished)
+        } catch (e: Throwable) {
+            try { process?.destroyForcibly() } catch (_: Throwable) { }
+            CommandResult("", e.message ?: "", false)
+        }
+    }
+
     private fun getSystemProperty(propName: String): String {
         try {
             val sysPropClass = Class.forName("android.os.SystemProperties")
@@ -385,11 +441,16 @@ object TamperDetector {
             if (!value.isNullOrBlank()) return value.trim()
         } catch (e: Throwable) { }
 
+<<<<<<< HEAD
         return try {
             runCommand("getprop", propName).first.lineSequence().firstOrNull()?.trim() ?: ""
         } catch (e: Throwable) {
             ""
         }
+=======
+        val res = runCommandWithTimeout(arrayOf("getprop", propName), 1500L)
+        return res.stdout.lineSequence().firstOrNull()?.trim() ?: ""
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
     }
 
     /**

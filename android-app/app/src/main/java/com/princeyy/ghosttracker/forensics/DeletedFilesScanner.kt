@@ -22,10 +22,11 @@ import java.util.concurrent.TimeUnit
  * 30-Day Deleted & Trashed Files Scanner (Non-Media Files Only: PDF, APK, ZIP, Docs, etc.)
  * Excludes Photos, Videos, and Audio.
  *
- * Scans:
- *   1. Android 11+ MediaStore.Files IS_TRASHED = 1 (filtered to non-media files only)
- *   2. Common Trash / Recycle Bin folders (.Trash, .RecycleBin, Download/.Trash, Documents/.Trash)
- *   3. In-place `.trashed-*` document/APK/archive files across Download, Documents, and Storage root
+ * Fixes:
+ *   - Strict canonical-path + metadata deduplication so overlapping MediaStore and folder
+ *     scans never produce duplicate entries
+ *   - Reliable file recovery using direct FileInputStream fallback (via DATA column) when
+ *     MediaStore restricts trashed URI streams, plus filename sanitization & direct file write fallback
  *
  * Developed by Princeyy
  */
@@ -53,6 +54,8 @@ object DeletedFilesScanner {
         "mp4", "mkv", "avi", "mov", "wmv", "flv", "webm", "3gp", "m4v", "ts",
         "mp3", "wav", "aac", "m4a", "ogg", "opus", "flac", "wma", "amr", "mid"
     )
+
+    private val TRASHED_PREFIX_REGEX = Regex("^\\.trashed-\\d+-")
 
     fun hasRequiredFilePermission(context: Context): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -88,26 +91,69 @@ object DeletedFilesScanner {
         return "$icon $baseSource"
     }
 
+    private fun canonicalizePath(path: String?): String? {
+        if (path.isNullOrBlank()) return null
+        return try {
+            File(path).canonicalPath
+        } catch (e: Throwable) {
+            path
+        }
+    }
+
     suspend fun scanLast30Days(context: Context): ScanSummary = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
         val thirtyDaysAgoMs = now - TimeUnit.DAYS.toMillis(30)
         val hasPerm = hasRequiredFilePermission(context)
         val results = mutableListOf<RecoverableFile>()
         val locations = mutableListOf<String>()
-        val seenKeys = mutableSetOf<String>()
+        val seenPaths = mutableSetOf<String>()
+        val seenNameSizeKeys = mutableSetOf<String>()
 
         if (!hasPerm) {
             return@withContext ScanSummary(false, emptyList(), listOf("All Files Access permission required"))
         }
 
+        fun tryAddCandidate(
+            rawName: String,
+            cleanName: String,
+            sourceType: String,
+            sizeBytes: Long,
+            timestampMs: Long,
+            expiresAtMs: Long,
+            mimeType: String,
+            contentUri: Uri?,
+            filePath: String?
+        ) {
+            val canon = canonicalizePath(filePath)
+            if (canon != null && !seenPaths.add(canon)) return
+
+            // Fallback name+size key prevents overlap between MediaStore URI and raw file if DATA was null
+            val fallbackKey = "${cleanName.lowercase()}|$sizeBytes"
+            if (!seenNameSizeKeys.add(fallbackKey)) return
+
+            results.add(
+                RecoverableFile(
+                    displayName = cleanName,
+                    sourceType = sourceType,
+                    sizeBytes = sizeBytes,
+                    timestampMs = timestampMs,
+                    expiresAtMs = expiresAtMs,
+                    mimeType = mimeType,
+                    contentUri = contentUri,
+                    filePath = canon ?: filePath
+                )
+            )
+        }
+
         // 1. Scan Android 11+ MediaStore.Files Trash (excluding all photo/video/audio)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            locations.add("MediaStore Trashed Files (Documents/APKs/Archives)")
+            locations.add("MediaStore Trash")
             try {
                 val filesUri = MediaStore.Files.getContentUri("external")
                 val queryArgs = Bundle().apply {
                     putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_ONLY)
                 }
+                @Suppress("DEPRECATION")
                 val projection = arrayOf(
                     MediaStore.MediaColumns._ID,
                     MediaStore.MediaColumns.DISPLAY_NAME,
@@ -115,6 +161,7 @@ object DeletedFilesScanner {
                     MediaStore.MediaColumns.DATE_MODIFIED,
                     MediaStore.MediaColumns.DATE_EXPIRES,
                     MediaStore.MediaColumns.MIME_TYPE,
+                    MediaStore.MediaColumns.DATA,
                     MediaStore.Files.FileColumns.MEDIA_TYPE
                 )
 
@@ -125,54 +172,57 @@ object DeletedFilesScanner {
                     val modCol = cursor.getColumnIndex(MediaStore.MediaColumns.DATE_MODIFIED)
                     val expCol = cursor.getColumnIndex(MediaStore.MediaColumns.DATE_EXPIRES)
                     val mimeCol = cursor.getColumnIndex(MediaStore.MediaColumns.MIME_TYPE)
+                    @Suppress("DEPRECATION")
+                    val dataCol = cursor.getColumnIndex(MediaStore.MediaColumns.DATA)
                     val typeCol = cursor.getColumnIndex(MediaStore.Files.FileColumns.MEDIA_TYPE)
 
                     while (cursor.moveToNext()) {
                         val id = cursor.getLong(idCol)
-                        val name = if (nameCol >= 0) cursor.getString(nameCol) ?: "trashed_$id" else "trashed_$id"
-                        val mime = if (mimeCol >= 0) cursor.getString(mimeCol) ?: "application/octet-stream" else "application/octet-stream"
+                        val rawName = if (nameCol >= 0) cursor.getString(nameCol) ?: "trashed_$id" else "trashed_$id"
+                        val rawPath = if (dataCol >= 0) cursor.getString(dataCol) else null
+                        val cleanName = rawName.replace(TRASHED_PREFIX_REGEX, "")
+                        val mime = if (mimeCol >= 0) cursor.getString(mimeCol) ?: guessMime(cleanName) else guessMime(cleanName)
                         val mediaType = if (typeCol >= 0) cursor.getInt(typeCol) else MediaStore.Files.FileColumns.MEDIA_TYPE_NONE
 
                         // Strictly skip photos, videos, and audio!
                         if (mediaType == MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE ||
                             mediaType == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO ||
                             mediaType == MediaStore.Files.FileColumns.MEDIA_TYPE_AUDIO ||
-                            isMediaFile(name, mime)
+                            isMediaFile(cleanName, mime)
                         ) {
                             continue
                         }
 
                         val size = if (sizeCol >= 0) cursor.getLong(sizeCol) else 0L
+                        val actualFileSize = if (size <= 0L && !rawPath.isNullOrBlank()) {
+                            try { File(rawPath).length() } catch (_: Throwable) { 0L }
+                        } else size
+                        if (actualFileSize <= 0L) continue
+
                         val modSec = if (modCol >= 0) cursor.getLong(modCol) else 0L
                         val expSec = if (expCol >= 0) cursor.getLong(expCol) else 0L
-
                         val modMs = if (modSec > 0) modSec * 1000L else now
                         val expMs = if (expSec > 0) expSec * 1000L else 0L
 
                         if (modMs >= thirtyDaysAgoMs || expMs >= now) {
-                            val cleanName = name.replace(Regex("^\\.trashed-\\d+-"), "")
-                            val dedupeKey = "$cleanName|$size"
-                            if (seenKeys.add(dedupeKey)) {
-                                results.add(
-                                    RecoverableFile(
-                                        displayName = cleanName,
-                                        sourceType = classifyFileBadge(cleanName, "MediaStore Trash"),
-                                        sizeBytes = size,
-                                        timestampMs = modMs,
-                                        expiresAtMs = expMs,
-                                        mimeType = mime,
-                                        contentUri = ContentUris.withAppendedId(filesUri, id),
-                                        filePath = null
-                                    )
-                                )
-                            }
+                            tryAddCandidate(
+                                rawName = rawName,
+                                cleanName = cleanName,
+                                sourceType = classifyFileBadge(cleanName, "MediaStore Trash"),
+                                sizeBytes = actualFileSize,
+                                timestampMs = modMs,
+                                expiresAtMs = expMs,
+                                mimeType = mime,
+                                contentUri = ContentUris.withAppendedId(filesUri, id),
+                                filePath = rawPath
+                            )
                         }
                     }
                 }
             } catch (e: Throwable) { }
         }
 
-        // 2. Scan Trash folders & `.trashed-*` files on external storage (excluding photos/videos/audio)
+        // 2. Scan distinct Trash folders & `.trashed-*` files without overlapping directory visits
         val extRoot = try {
             Environment.getExternalStorageDirectory()
         } catch (e: Throwable) {
@@ -180,6 +230,8 @@ object DeletedFilesScanner {
         }
 
         if (extRoot != null && extRoot.exists()) {
+            val scannedDirs = mutableSetOf<String>()
+
             val trashDirs = listOf(
                 ".Trash" to ".Trash Folder",
                 ".trash" to ".trash Folder",
@@ -191,6 +243,8 @@ object DeletedFilesScanner {
 
             for ((relPath, sourceLabel) in trashDirs) {
                 val dir = File(extRoot, relPath)
+                val canonDir = canonicalizePath(dir.absolutePath) ?: continue
+                if (!scannedDirs.add(canonDir)) continue
                 if (dir.exists() && dir.isDirectory && dir.canRead()) {
                     locations.add("/$relPath")
                     collectFilesRecursive(
@@ -198,36 +252,14 @@ object DeletedFilesScanner {
                         sourceLabel = sourceLabel,
                         minModifiedMs = thirtyDaysAgoMs,
                         maxDepth = 3,
-                        results = results,
-                        seenKeys = seenKeys
-                    )
-                }
-            }
-
-            // Scan for in-place `.trashed-*` hidden files inside Download, Documents, and storage root
-            val inPlaceDirs = listOf(
-                "" to "Storage Trashed File",
-                "Download" to "Downloads .trashed File",
-                "Documents" to "Documents .trashed File",
-                "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Documents" to "WhatsApp Trashed Doc"
-            )
-
-            for ((relPath, sourceLabel) in inPlaceDirs) {
-                val dir = if (relPath.isEmpty()) extRoot else File(extRoot, relPath)
-                if (dir.exists() && dir.isDirectory && dir.canRead()) {
-                    locations.add(if (relPath.isEmpty()) "/ (.trashed-*)" else "/$relPath (.trashed-*)")
-                    val files = dir.listFiles() ?: continue
-                    for (f in files) {
-                        if (!f.isFile || !f.name.startsWith(".trashed-")) continue
-                        if (f.length() <= 0 || f.lastModified() < thirtyDaysAgoMs) continue
-                        val cleanName = f.name.replace(Regex("^\\.trashed-\\d+-"), "")
-                        val mime = guessMime(cleanName)
-                        if (isMediaFile(cleanName, mime)) continue
-                        val key = "$cleanName|${f.length()}"
-                        if (seenKeys.add(key)) {
-                            results.add(
-                                RecoverableFile(
-                                    displayName = cleanName,
+                        visitedDirs = scannedDirs,
+                        onCandidate = { f ->
+                            val cleanName = f.name.replace(TRASHED_PREFIX_REGEX, "")
+                            val mime = guessMime(cleanName)
+                            if (!isMediaFile(cleanName, mime)) {
+                                tryAddCandidate(
+                                    rawName = f.name,
+                                    cleanName = cleanName,
                                     sourceType = classifyFileBadge(cleanName, sourceLabel),
                                     sizeBytes = f.length(),
                                     timestampMs = f.lastModified(),
@@ -236,8 +268,44 @@ object DeletedFilesScanner {
                                     contentUri = null,
                                     filePath = f.absolutePath
                                 )
-                            )
+                            }
                         }
+                    )
+                }
+            }
+
+            // Scan in-place `.trashed-*` hidden files inside non-trash folders
+            val inPlaceDirs = listOf(
+                "" to "Storage .trashed File",
+                "Download" to "Downloads .trashed File",
+                "Documents" to "Documents .trashed File",
+                "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Documents" to "WhatsApp Trashed Doc"
+            )
+
+            for ((relPath, sourceLabel) in inPlaceDirs) {
+                val dir = if (relPath.isEmpty()) extRoot else File(extRoot, relPath)
+                val canonDir = canonicalizePath(dir.absolutePath) ?: continue
+                if (!scannedDirs.add(canonDir)) continue
+                if (dir.exists() && dir.isDirectory && dir.canRead()) {
+                    locations.add(if (relPath.isEmpty()) "/ (.trashed-*)" else "/$relPath (.trashed-*)")
+                    val files = dir.listFiles() ?: continue
+                    for (f in files) {
+                        if (!f.isFile || !f.name.startsWith(".trashed-")) continue
+                        if (f.length() <= 0 || f.lastModified() < thirtyDaysAgoMs) continue
+                        val cleanName = f.name.replace(TRASHED_PREFIX_REGEX, "")
+                        val mime = guessMime(cleanName)
+                        if (isMediaFile(cleanName, mime)) continue
+                        tryAddCandidate(
+                            rawName = f.name,
+                            cleanName = cleanName,
+                            sourceType = classifyFileBadge(cleanName, sourceLabel),
+                            sizeBytes = f.length(),
+                            timestampMs = f.lastModified(),
+                            expiresAtMs = 0L,
+                            mimeType = mime,
+                            contentUri = null,
+                            filePath = f.absolutePath
+                        )
                     }
                 }
             }
@@ -252,44 +320,33 @@ object DeletedFilesScanner {
         sourceLabel: String,
         minModifiedMs: Long,
         maxDepth: Int,
-        results: MutableList<RecoverableFile>,
-        seenKeys: MutableSet<String>
+        visitedDirs: MutableSet<String>,
+        onCandidate: (File) -> Unit
     ) {
-        if (maxDepth < 0 || results.size >= 300) return
+        if (maxDepth < 0) return
         val entries = dir.listFiles() ?: return
         for (f in entries) {
-            if (results.size >= 300) break
             if (f.isDirectory) {
-                collectFilesRecursive(f, sourceLabel, minModifiedMs, maxDepth - 1, results, seenKeys)
+                val canon = canonicalizePath(f.absolutePath) ?: continue
+                if (visitedDirs.add(canon)) {
+                    collectFilesRecursive(f, sourceLabel, minModifiedMs, maxDepth - 1, visitedDirs, onCandidate)
+                }
             } else if (f.isFile && !f.name.startsWith(".nomedia")) {
-                val lastMod = f.lastModified()
-                if (lastMod < minModifiedMs || f.length() <= 0) continue
-                val cleanName = f.name.replace(Regex("^\\.trashed-\\d+-"), "")
-                val mime = guessMime(cleanName)
-                if (isMediaFile(cleanName, mime)) continue
-                val key = "$cleanName|${f.length()}"
-                if (seenKeys.add(key)) {
-                    results.add(
-                        RecoverableFile(
-                            displayName = cleanName,
-                            sourceType = classifyFileBadge(cleanName, sourceLabel),
-                            sizeBytes = f.length(),
-                            timestampMs = lastMod,
-                            expiresAtMs = 0L,
-                            mimeType = mime,
-                            contentUri = null,
-                            filePath = f.absolutePath
-                        )
-                    )
+                if (f.lastModified() >= minModifiedMs && f.length() > 0L) {
+                    onCandidate(f)
                 }
             }
         }
     }
 
     /**
-     * Copies a recoverable trashed file into Download/GhostTrack_Recovered/.
+     * Reliably recovers a trashed file to Download/GhostTrack_Recovered/.
+     * Tries direct FileInputStream first (using MANAGE_EXTERNAL_STORAGE when filePath is known),
+     * falls back to ContentResolver.openInputStream(contentUri), and falls back to direct file copy
+     * if MediaStore.Downloads rejects the MIME type.
      */
     suspend fun recoverCopyToDownloads(context: Context, item: RecoverableFile): String? = withContext(Dispatchers.IO) {
+<<<<<<< HEAD
         val safeName = "recovered_${System.currentTimeMillis()}_${item.displayName}"
         try {
             val inputStream = when {
@@ -308,14 +365,47 @@ object DeletedFilesScanner {
                 item.filePath != null -> FileInputStream(File(item.filePath))
                 else -> null
             } ?: return@withContext null
+=======
+        val cleanDisplay = item.displayName.replace(Regex("[^a-zA-Z0-9._\\- ()]"), "_").ifBlank { "file" }
+        val safeName = "recovered_${System.currentTimeMillis()}_$cleanDisplay"
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
 
+        val inputStream = run {
+            val fileStream = item.filePath?.let { path ->
+                val f = File(path)
+                if (f.exists() && f.canRead()) {
+                    try { FileInputStream(f) } catch (_: Throwable) { null }
+                } else null
+            }
+            fileStream ?: item.contentUri?.let { uri ->
+                try { context.contentResolver.openInputStream(uri) } catch (_: Throwable) { null }
+            }
+        } ?: return@withContext null
+
+        try {
             inputStream.use { input ->
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    val values = ContentValues().apply {
-                        put(MediaStore.Downloads.DISPLAY_NAME, safeName)
-                        put(MediaStore.Downloads.MIME_TYPE, item.mimeType)
-                        put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/GhostTrack_Recovered")
+                    try {
+                        val values = ContentValues().apply {
+                            put(MediaStore.Downloads.DISPLAY_NAME, safeName)
+                            put(MediaStore.Downloads.MIME_TYPE, item.mimeType.ifBlank { "application/octet-stream" })
+                            put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/GhostTrack_Recovered")
+                            put(MediaStore.Downloads.IS_PENDING, 1)
+                        }
+                        val destUri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                        if (destUri != null) {
+                            context.contentResolver.openOutputStream(destUri)?.use { out ->
+                                input.copyTo(out)
+                            }
+                            values.clear()
+                            values.put(MediaStore.Downloads.IS_PENDING, 0)
+                            context.contentResolver.update(destUri, values, null, null)
+                            return@withContext "Downloads/GhostTrack_Recovered/$safeName"
+                        }
+                    } catch (_: Throwable) {
+                        // Fall through to direct Downloads directory write if MANAGE_EXTERNAL_STORAGE allows it
                     }
+<<<<<<< HEAD
                     val destUri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
                         ?: return@withContext null
                     val copied = try {
@@ -344,7 +434,21 @@ object DeletedFilesScanner {
                         input.copyTo(out)
                     }
                     return@withContext outFile.absolutePath
+=======
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
                 }
+
+                @Suppress("DEPRECATION")
+                val outDir = File(
+                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                    "GhostTrack_Recovered"
+                )
+                if (!outDir.exists()) outDir.mkdirs()
+                val outFile = File(outDir, safeName)
+                FileOutputStream(outFile).use { out ->
+                    input.copyTo(out)
+                }
+                return@withContext outFile.absolutePath
             }
         } catch (e: Throwable) {
             null

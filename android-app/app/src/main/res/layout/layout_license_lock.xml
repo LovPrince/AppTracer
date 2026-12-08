@@ -6,8 +6,13 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/bg_main"
+<<<<<<< HEAD
     android:clickable="true"
     android:focusable="true"
+=======
+    android:clipToPadding="false"
+    android:fitsSystemWindows="true"
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
     android:fillViewport="true">
 
     <LinearLayout

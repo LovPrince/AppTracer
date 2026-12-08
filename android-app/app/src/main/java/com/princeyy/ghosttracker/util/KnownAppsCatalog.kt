@@ -6,7 +6,8 @@ import java.util.Locale
 
 /**
  * Forensic Catalog to resolve app names, categories, and installer origins.
- * (Vaults and Dating categories removed; focused on Sideloaded APKs, Shell, and Root tools)
+ * (Vaults and Dating categories removed; strict package matching without
+ * substring false positives like "oneplus", "modem", or OEM "shell" helpers)
  *
  * Developed by Princeyy
  */
@@ -19,6 +20,11 @@ object KnownAppsCatalog {
     )
 
     private val KNOWN_PACKAGES = mapOf(
+        // === FREE FIRE VARIANTS ===
+        "com.dts.freefiremax" to "Free Fire MAX",
+        "com.dts.freefireindia" to "Free Fire India",
+        "com.dts.freefireth" to "Free Fire",
+
         // === ANDROID SYSTEM SHELL & ADB ===
         "com.android.shell" to "Android System Shell (ADB)",
         "com.draco.ladb" to "LADB (Wireless ADB)",
@@ -90,11 +96,51 @@ object KnownAppsCatalog {
         "org.videolan.vlc" to "VLC Player"
     )
 
+<<<<<<< HEAD
     private val MODDED_APP_PACKAGES = setOf(
         "com.gbwhatsapp",
         "com.whatsapp.plus",
         "com.fmwhatsapp",
         "com.yowhatsapp"
+=======
+    private val EXACT_TAMPER_PACKAGES = setOf(
+        "com.draco.ladb",
+        "com.pdanet.android",
+        "com.adbwireless",
+        "moe.shizuku.privileged.api",
+        "rikka.shizuku",
+        "com.rikkati.assistant",
+        "com.rosan.dhizuku",
+        "me.weishu.kernelsu",
+        "me.bmax.apatch",
+        "com.topjohnwu.magisk",
+        "eu.chainfire.supersu",
+        "com.noshufou.android.su",
+        "com.termux",
+        "jackpal.androidterm",
+        "com.jrummy.terminal",
+        "bin.mt.plus",
+        "com.mcal.npmanager",
+        "io.github.muntashirakon.AppManager",
+        "org.lsposed.manager",
+        "de.robv.android.xposed.installer",
+        "com.chelpus.lackypatch",
+        "eu.darken.sdmse",
+        "eu.darken.sdm"
+    )
+
+    private val EXACT_MODDED_APK_PACKAGES = setOf(
+        "com.gbwhatsapp",
+        "com.whatsapp.plus",
+        "com.fmwhatsapp",
+        "com.yowhatsapp",
+        "com.aero.whatsapp",
+        "com.fouad.whatsapp",
+        "com.instander.android",
+        "com.honista.app",
+        "app.revanced.android.youtube",
+        "com.vanced.android.youtube"
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
     )
 
     fun resolveAppName(packageName: String): String {
@@ -112,9 +158,6 @@ object KnownAppsCatalog {
         return packageName
     }
 
-    /**
-     * Backward-compatible Pair helper.
-     */
     fun resolveInstallerSource(installerPackage: String?): Pair<String, Boolean> {
         val res = resolveInstallerOrigin(
             installerPackage = installerPackage,
@@ -125,10 +168,6 @@ object KnownAppsCatalog {
         return Pair(res.label, res.isSideloadedOrUnknown)
     }
 
-    /**
-     * Resolves granular installer origin (Play Store vs Chrome sideload vs WhatsApp APK vs
-     * Telegram APK vs Package/File installer vs OEM store vs Unknown/Deleted Unknown).
-     */
     fun resolveInstallerOrigin(
         installerPackage: String?,
         packageName: String = "",
@@ -138,7 +177,7 @@ object KnownAppsCatalog {
         if (packageName == "com.android.shell") {
             return InstallerResolution(
                 origin = InstallerOrigin.SYSTEM_SHELL,
-                label = "⚡ Built-in System Binary (UID 2000 / ADB)",
+                label = "⚡ Built-in System Binary (UID 2000)",
                 isSideloadedOrUnknown = false
             )
         }
@@ -263,41 +302,38 @@ object KnownAppsCatalog {
     }
 
     fun resolveCategory(packageName: String, isSideloaded: Boolean = false): AppCategory {
+<<<<<<< HEAD
         val lower = packageName.lowercase()
 
         // 1. Android Shell & ADB commands
         // Exact match only: substring "shell" also matches harmless system packages
         // (e.g. com.android.wm.shell, various launcher/overlay packages).
+=======
+        // 1. Exact Android System Shell only (never OnePlus/OEM shell helpers)
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
         if (packageName == "com.android.shell") {
             return AppCategory.SYSTEM_SHELL
         }
 
-        // 2. Root & Tamper tools
-        if (lower.contains("kernelsu") ||
-            lower.contains("apatch") ||
-            lower.contains("magisk") ||
-            lower.contains("supersu") ||
-            lower.contains("shizuku") ||
-            lower.contains("dhizuku") ||
-            lower.contains("termux") ||
-            lower.contains("lsposed") ||
-            lower.contains("xposed") ||
-            lower.contains("luckypatch") ||
-            lower.contains("sdmse") ||
-            lower.contains("ladb")
-        ) {
+        // 2. Exact Root & Tamper tools only
+        if (packageName in EXACT_TAMPER_PACKAGES) {
             return AppCategory.TAMPER_TOOL
         }
 
+<<<<<<< HEAD
         // 3. Sideloaded / Unknown APKs
         // Known WhatsApp mods by exact package. (Matching the substrings "plus"/"mod" flagged
         // OnePlus system apps, modem services, Google modules, etc.)
         if (isSideloaded || lower in MODDED_APP_PACKAGES) {
+=======
+        // 3. Sideloaded / Known Modded APKs only (never "oneplus" or "modem"!)
+        if (isSideloaded || packageName in EXACT_MODDED_APK_PACKAGES) {
+>>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
             return AppCategory.SIDELOADED_APK
         }
 
         // 4. Encrypted chats
-        if (lower in listOf(
+        if (packageName in listOf(
                 "org.telegram.messenger",
                 "org.telegram.messenger.web",
                 "org.thoughtcrime.securesms",
