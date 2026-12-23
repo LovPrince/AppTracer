@@ -45,15 +45,6 @@ class UsageAnalyzer(appContext: Context) {
         // Minimum sane epoch (Jan 1, 2016) to ignore Android 1970/2009 placeholder timestamps
         private const val MIN_VALID_EPOCH_MS = 1451606400000L
 
-<<<<<<< HEAD
-        // Android UsageEvents event type constants (compatible across API 26-34)
-        private const val EVENT_MOVE_TO_FOREGROUND = 1
-        private const val EVENT_MOVE_TO_BACKGROUND = 2
-        private const val EVENT_USER_INTERACTION = 7
-        private const val EVENT_SHORTCUT_INVOCATION = 8
-        private const val EVENT_STANDBY_BUCKET_CHANGED = 11
-        private const val EVENT_NOTIFICATION_SEEN = 10
-=======
         // Android AOSP UsageEvents.Event constants
         private const val EVENT_MOVE_TO_FOREGROUND = UsageEvents.Event.ACTIVITY_RESUMED
         private const val EVENT_MOVE_TO_BACKGROUND = UsageEvents.Event.ACTIVITY_PAUSED
@@ -62,7 +53,6 @@ class UsageAnalyzer(appContext: Context) {
         private const val EVENT_NOTIFICATION_SEEN = 10 // AOSP NOTIFICATION_SEEN = 10
         private const val EVENT_STANDBY_BUCKET_CHANGED = UsageEvents.Event.STANDBY_BUCKET_CHANGED
         private const val EVENT_NOTIFICATION_INTERRUPTION = 12
->>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
         private const val EVENT_SLICE_PINNED = 14
         private const val EVENT_FOREGROUND_SERVICE_START = 19
         private const val EVENT_FOREGROUND_SERVICE_STOP = 20
@@ -146,15 +136,6 @@ class UsageAnalyzer(appContext: Context) {
             }
         } catch (e: Throwable) { }
 
-<<<<<<< HEAD
-        if (installedPackageMap.isEmpty()) {
-            // Without the installed list we cannot tell installed from uninstalled; reporting
-            // everything as a "ghost" would be wrong, so fail loudly instead.
-            throw IllegalStateException("Could not read the installed app list")
-        }
-
-        // Check MATCH_UNINSTALLED_PACKAGES for packages uninstalled with KEEP_DATA or residual states
-=======
         // Fallback via getInstalledApplications(0) if getInstalledPackages threw / returned empty
         if (installedPackageMap.isEmpty()) {
             try {
@@ -179,7 +160,6 @@ class UsageAnalyzer(appContext: Context) {
 
         // Check MATCH_UNINSTALLED_PACKAGES for residual / KEEP_DATA uninstalled packages
         val residualUninstalledMap = mutableMapOf<String, InstalledAppRecord>()
->>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
         try {
             @Suppress("DEPRECATION")
             val matchFlag = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
@@ -479,11 +459,7 @@ class UsageAnalyzer(appContext: Context) {
             shellCorrelationExplanation = if (correlatedTriggers.isNotEmpty()) {
                 correlatedTriggers.distinct().take(4).joinToString(" • ")
             } else {
-<<<<<<< HEAD
-                "No specific trigger identified. Usual causes: USB or wireless debugging (adb), a bug report, or a screenshot/screen-record share."
-=======
-                "System shell (UID 2000) ran — possible causes include ADB commands, OEM diagnostics, bug reports, or local terminal"
->>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
+                "No specific trigger identified. Possible causes: USB or wireless ADB, OEM diagnostics, bug report, or screenshot/screen-record share."
             }
         }
 
@@ -499,11 +475,7 @@ class UsageAnalyzer(appContext: Context) {
             val item = accumulators.getOrPut(pkg) { PackageAccumulator(pkg) }
             item.isResidualPkg = true
             if (item.cachedInstaller.isNullOrBlank()) item.cachedInstaller = rec.installerPackage
-<<<<<<< HEAD
-            // Deliberately NOT setting lastTimeUsed/firstTimeStamp = now here: the package
-            // manager does not know when it was used, and "used just now" was misleading.
-=======
->>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
+            // Deliberately NOT setting lastTimeUsed/firstTimeStamp = now here so residual apps don't claim "used just now".
         }
 
         // 5. Ingest Persistent Uninstall Log (BroadcastReceiver captures)
@@ -603,27 +575,6 @@ class UsageAnalyzer(appContext: Context) {
             }
         }
 
-<<<<<<< HEAD
-        // Update the snapshot cache. Installed apps are refreshed with "last seen = now".
-        // Apps that are NOT installed any more keep their old entry (frozen "last seen" time):
-        // the old code replaced the whole cache with only the installed apps, so a ghost was
-        // forgotten on the very next scan after it was first noticed.
-        run {
-            val merged = linkedMapOf<String, String>()
-            for ((pkg, record) in installedPackageMap) {
-                val cleanLabel = record.label.replace("|", " ")
-                merged[pkg] = "$pkg|$cleanLabel|$now|${record.installerPackage ?: ""}"
-            }
-            val keptGhosts = cachedV2
-                .filter { entry ->
-                    val pkg = entry.substringBefore("|")
-                    pkg.isNotBlank() && !installedPackageMap.containsKey(pkg)
-                }
-                .sortedByDescending { it.split("|").getOrNull(2)?.toLongOrNull() ?: 0L }
-                .take(500)
-            for (entry in keptGhosts) merged[entry.substringBefore("|")] = entry
-            snapshotPrefs.edit().putStringSet("seen_packages_v2", merged.values.toSet()).apply()
-=======
         // Also archive every other uninstalled app detected from UsageStats so it won't vanish when UsageStats ages out
         for ((pkg, acc) in accumulators) {
             if (!installedPackageMap.containsKey(pkg) && pkg != context.packageName) {
@@ -637,11 +588,10 @@ class UsageAnalyzer(appContext: Context) {
                     val bestLastUsed = maxOf(acc.lastTimeUsed, acc.lastTimeVisibleMs, acc.lastFgServiceUsedMs)
                     val uninstTs = if (acc.uninstalledAtMs > 0L) acc.uninstalledAtMs else 0L
                     if (!ghostArchiveMap.containsKey(pkg) || fg > 0L || uninstTs > 0L) {
-                        ghostArchiveMap[pkg] = "$pkg|$label|$uninstTs|$inst|$bestLastUsed|$fg"
+                        ghostArchiveMap[pkg] = "$pkg|${label.replace("|", " ")}|$uninstTs|$inst|$bestLastUsed|$fg"
                     }
                 }
             }
->>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
         }
 
         // Save updated installed cache + persistent ghost archive (bounded safely to 1000 entries)
@@ -651,7 +601,7 @@ class UsageAnalyzer(appContext: Context) {
             ghostArchiveMap.values.toSet()
         }
         val newCacheSet = installedPackageMap.map { (pkg, record) ->
-            "$pkg|${record.label}|$now|${record.installerPackage ?: ""}"
+            "$pkg|${record.label.replace("|", " ")}|$now|${record.installerPackage ?: ""}"
         }.toSet()
         snapshotPrefs.edit()
             .putStringSet(KEY_SEEN_V2, newCacheSet)

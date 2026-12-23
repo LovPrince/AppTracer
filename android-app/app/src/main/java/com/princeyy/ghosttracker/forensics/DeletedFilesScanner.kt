@@ -346,29 +346,8 @@ object DeletedFilesScanner {
      * if MediaStore.Downloads rejects the MIME type.
      */
     suspend fun recoverCopyToDownloads(context: Context, item: RecoverableFile): String? = withContext(Dispatchers.IO) {
-<<<<<<< HEAD
-        val safeName = "recovered_${System.currentTimeMillis()}_${item.displayName}"
-        try {
-            val inputStream = when {
-                item.contentUri != null -> {
-                    // Trashed MediaStore rows can be hidden unless explicitly included, so try
-                    // the plain URI first and fall back to one that asks for trashed items.
-                    try {
-                        context.contentResolver.openInputStream(item.contentUri)
-                    } catch (e: Exception) {
-                        val trashedUri = item.contentUri.buildUpon()
-                            .appendQueryParameter("includeTrashed", "1")
-                            .build()
-                        context.contentResolver.openInputStream(trashedUri)
-                    }
-                }
-                item.filePath != null -> FileInputStream(File(item.filePath))
-                else -> null
-            } ?: return@withContext null
-=======
         val cleanDisplay = item.displayName.replace(Regex("[^a-zA-Z0-9._\\- ()]"), "_").ifBlank { "file" }
         val safeName = "recovered_${System.currentTimeMillis()}_$cleanDisplay"
->>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
 
         val inputStream = run {
             val fileStream = item.filePath?.let { path ->
@@ -378,7 +357,16 @@ object DeletedFilesScanner {
                 } else null
             }
             fileStream ?: item.contentUri?.let { uri ->
-                try { context.contentResolver.openInputStream(uri) } catch (_: Throwable) { null }
+                try {
+                    context.contentResolver.openInputStream(uri)
+                } catch (_: Throwable) {
+                    try {
+                        val trashedUri = uri.buildUpon().appendQueryParameter("includeTrashed", "1").build()
+                        context.contentResolver.openInputStream(trashedUri)
+                    } catch (_: Throwable) {
+                        null
+                    }
+                }
             }
         } ?: return@withContext null
 
@@ -394,48 +382,26 @@ object DeletedFilesScanner {
                         }
                         val destUri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
                         if (destUri != null) {
-                            context.contentResolver.openOutputStream(destUri)?.use { out ->
-                                input.copyTo(out)
+                            val copied = try {
+                                context.contentResolver.openOutputStream(destUri)?.use { out ->
+                                    input.copyTo(out)
+                                    true
+                                } ?: false
+                            } catch (_: Throwable) {
+                                false
                             }
-                            values.clear()
-                            values.put(MediaStore.Downloads.IS_PENDING, 0)
-                            context.contentResolver.update(destUri, values, null, null)
-                            return@withContext "Downloads/GhostTrack_Recovered/$safeName"
+                            if (copied) {
+                                values.clear()
+                                values.put(MediaStore.Downloads.IS_PENDING, 0)
+                                context.contentResolver.update(destUri, values, null, null)
+                                return@withContext "Downloads/GhostTrack_Recovered/$safeName"
+                            } else {
+                                try { context.contentResolver.delete(destUri, null, null) } catch (_: Throwable) { }
+                            }
                         }
                     } catch (_: Throwable) {
                         // Fall through to direct Downloads directory write if MANAGE_EXTERNAL_STORAGE allows it
                     }
-<<<<<<< HEAD
-                    val destUri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-                        ?: return@withContext null
-                    val copied = try {
-                        context.contentResolver.openOutputStream(destUri)?.use { out ->
-                            input.copyTo(out)
-                            true
-                        } ?: false
-                    } catch (e: Throwable) {
-                        false
-                    }
-                    if (!copied) {
-                        // Don't leave an empty/partial file behind in Downloads
-                        try { context.contentResolver.delete(destUri, null, null) } catch (e: Throwable) { }
-                        return@withContext null
-                    }
-                    return@withContext "Downloads/GhostTrack_Recovered/$safeName"
-                } else {
-                    @Suppress("DEPRECATION")
-                    val outDir = File(
-                        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-                        "GhostTrack_Recovered"
-                    )
-                    if (!outDir.exists()) outDir.mkdirs()
-                    val outFile = File(outDir, safeName)
-                    FileOutputStream(outFile).use { out ->
-                        input.copyTo(out)
-                    }
-                    return@withContext outFile.absolutePath
-=======
->>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
                 }
 
                 @Suppress("DEPRECATION")

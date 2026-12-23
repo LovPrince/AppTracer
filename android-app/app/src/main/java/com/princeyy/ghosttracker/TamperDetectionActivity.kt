@@ -61,16 +61,10 @@ class TamperDetectionActivity : AppCompatActivity() {
                 renderReport(report)
             } catch (e: Throwable) {
                 binding.progressBarTamper.isVisible = false
-<<<<<<< HEAD
-                binding.tvVerdictEmoji.text = "⚠️"
-                binding.tvVerdictTitle.text = "Scan could not finish"
-                binding.tvVerdictSubtitle.text = "Something went wrong (${e.message ?: e.javaClass.simpleName}). Pull back and try again."
-=======
                 binding.tvVerdictEmoji.text = "❌"
                 binding.tvVerdictTitle.text = "Scan Failed"
                 binding.tvVerdictTitle.setTextColor(ContextCompat.getColor(this@TamperDetectionActivity, R.color.ghost_red))
                 binding.tvVerdictSubtitle.text = "Could not complete integrity check: ${e.message ?: "Unknown error"}"
->>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
             }
         }
     }
@@ -155,11 +149,7 @@ class TamperDetectionActivity : AppCompatActivity() {
                     text = "• $detail"
                     textSize = 11f
                     setTextColor(ContextCompat.getColor(this@TamperDetectionActivity, R.color.text_secondary))
-<<<<<<< HEAD
-                    setPadding(0, dp(2), 0, 0)
-=======
                     setPadding(0, 4.dp(), 0, 0)
->>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
                 }
                 binding.layoutBootloaderSignals.addView(tv)
             }
@@ -193,11 +183,7 @@ class TamperDetectionActivity : AppCompatActivity() {
                     text = "• $signal"
                     textSize = 11f
                     setTextColor(ContextCompat.getColor(this@TamperDetectionActivity, R.color.text_secondary))
-<<<<<<< HEAD
-                    setPadding(0, dp(2), 0, 0)
-=======
                     setPadding(0, 4.dp(), 0, 0)
->>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
                 }
                 binding.layoutDangerousProps.addView(tv)
             }
@@ -228,11 +214,7 @@ class TamperDetectionActivity : AppCompatActivity() {
                         LinearLayout.LayoutParams.MATCH_PARENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT
                     )
-<<<<<<< HEAD
-                    lp.topMargin = dp(4)
-=======
                     lp.topMargin = 6.dp()
->>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
                     layoutParams = lp
                 }
                 binding.layoutFactoryResetSignals.addView(tv)
@@ -264,31 +246,19 @@ class TamperDetectionActivity : AppCompatActivity() {
                         LinearLayout.LayoutParams.MATCH_PARENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT
                     )
-<<<<<<< HEAD
-                    lp.topMargin = dp(2)
-=======
                     lp.topMargin = 4.dp()
->>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
                     layoutParams = lp
                 }
 
                 val wrapper = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     setBackgroundResource(R.drawable.bg_card_ghost)
-<<<<<<< HEAD
-                    setPadding(dp(14), dp(10), dp(14), dp(10))
-=======
                     setPadding(14.dp(), 12.dp(), 14.dp(), 12.dp())
->>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
                     val lp = LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT
                     )
-<<<<<<< HEAD
-                    lp.bottomMargin = dp(8)
-=======
                     lp.bottomMargin = 8.dp()
->>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
                     layoutParams = lp
                     addView(tv1)
                     addView(tv2)
@@ -305,8 +275,6 @@ class TamperDetectionActivity : AppCompatActivity() {
             else ContextCompat.getColor(this, R.color.active_green)
         )
     }
-
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun exportReport() {
         val r = lastReport

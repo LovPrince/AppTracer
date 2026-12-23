@@ -1,13 +1,14 @@
 package com.princeyy.ghosttracker.util
 
+import android.content.pm.PackageManager
+import android.os.Build
 import com.princeyy.ghosttracker.model.AppCategory
 import com.princeyy.ghosttracker.model.InstallerOrigin
 import java.util.Locale
 
 /**
- * Forensic Catalog to resolve app names, categories, and installer origins.
- * (Vaults and Dating categories removed; strict package matching without
- * substring false positives like "oneplus", "modem", or OEM "shell" helpers)
+ * Forensic Catalog to resolve app names, categories, installer origins,
+ * and high-risk declared permissions.
  *
  * Developed by Princeyy
  */
@@ -96,13 +97,6 @@ object KnownAppsCatalog {
         "org.videolan.vlc" to "VLC Player"
     )
 
-<<<<<<< HEAD
-    private val MODDED_APP_PACKAGES = setOf(
-        "com.gbwhatsapp",
-        "com.whatsapp.plus",
-        "com.fmwhatsapp",
-        "com.yowhatsapp"
-=======
     private val EXACT_TAMPER_PACKAGES = setOf(
         "com.draco.ladb",
         "com.pdanet.android",
@@ -140,8 +134,37 @@ object KnownAppsCatalog {
         "com.honista.app",
         "app.revanced.android.youtube",
         "com.vanced.android.youtube"
->>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
     )
+
+    private val HIGH_RISK_PERMISSIONS = linkedMapOf(
+        "android.permission.SYSTEM_ALERT_WINDOW" to "🪟 Overlay / Draw Over Other Apps (Mod Menus / Floating Tools)",
+        "android.permission.BIND_ACCESSIBILITY_SERVICE" to "♿ Accessibility Service (Screen Reading / Auto-Click)",
+        "android.permission.REQUEST_INSTALL_PACKAGES" to "📦 Can Install Other APKs",
+        "android.permission.PACKAGE_USAGE_STATS" to "📊 Usage Access (Monitors App Activity)",
+        "android.permission.MANAGE_EXTERNAL_STORAGE" to "📂 All Files Access",
+        "android.permission.WRITE_SECURE_SETTINGS" to "⚙️ Modify Secure System Settings",
+        "android.permission.READ_LOGS" to "📜 Read System Logs"
+    )
+
+    fun inspectRiskyPermissions(pm: PackageManager, packageName: String): List<String> {
+        return try {
+            @Suppress("DEPRECATION")
+            val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                PackageManager.GET_PERMISSIONS
+            } else {
+                PackageManager.GET_PERMISSIONS
+            }
+            val info = pm.getPackageInfo(packageName, flags)
+            val requested = info.requestedPermissions ?: return emptyList()
+            val found = mutableListOf<String>()
+            for (perm in requested) {
+                HIGH_RISK_PERMISSIONS[perm]?.let { found.add(it) }
+            }
+            found.distinct()
+        } catch (_: Throwable) {
+            emptyList()
+        }
+    }
 
     fun resolveAppName(packageName: String): String {
         KNOWN_PACKAGES[packageName]?.let { return it }
@@ -302,37 +325,20 @@ object KnownAppsCatalog {
     }
 
     fun resolveCategory(packageName: String, isSideloaded: Boolean = false): AppCategory {
-<<<<<<< HEAD
-        val lower = packageName.lowercase()
-
-        // 1. Android Shell & ADB commands
-        // Exact match only: substring "shell" also matches harmless system packages
-        // (e.g. com.android.wm.shell, various launcher/overlay packages).
-=======
-        // 1. Exact Android System Shell only (never OnePlus/OEM shell helpers)
->>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
+        // Exact match only: substring "shell" matches harmless OEM/Android packages
         if (packageName == "com.android.shell") {
             return AppCategory.SYSTEM_SHELL
         }
 
-        // 2. Exact Root & Tamper tools only
         if (packageName in EXACT_TAMPER_PACKAGES) {
             return AppCategory.TAMPER_TOOL
         }
 
-<<<<<<< HEAD
-        // 3. Sideloaded / Unknown APKs
-        // Known WhatsApp mods by exact package. (Matching the substrings "plus"/"mod" flagged
-        // OnePlus system apps, modem services, Google modules, etc.)
-        if (isSideloaded || lower in MODDED_APP_PACKAGES) {
-=======
-        // 3. Sideloaded / Known Modded APKs only (never "oneplus" or "modem"!)
+        // Exact modded APK packages only (never substring "plus" or "mod")
         if (isSideloaded || packageName in EXACT_MODDED_APK_PACKAGES) {
->>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
             return AppCategory.SIDELOADED_APK
         }
 
-        // 4. Encrypted chats
         if (packageName in listOf(
                 "org.telegram.messenger",
                 "org.telegram.messenger.web",

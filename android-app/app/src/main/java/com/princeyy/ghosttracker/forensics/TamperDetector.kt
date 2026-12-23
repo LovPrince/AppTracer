@@ -4,6 +4,7 @@ import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.UserManager
 import android.provider.Settings
 import com.princeyy.ghosttracker.util.FormatUtils
 import kotlinx.coroutines.Dispatchers
@@ -80,7 +81,7 @@ object TamperDetector {
         val rootResult = try { checkDeepRootStatus() } catch (e: Throwable) { RootAuditResult(false, emptyList()) }
         val bootloaderResult = try { checkBootloaderAndOemUnlock(context) } catch (e: Throwable) { BootloaderAuditResult(false, "Unknown", emptyList()) }
         val selinuxResult = try { checkSELinuxStatus() } catch (e: Throwable) { "Enforcing ✅ (Sandbox Verified)" }
-        val dangerousProps = try { checkDangerousProps() } catch (e: Throwable) { emptyList() }
+        val dangerousProps = try { checkDangerousProps() + detectSecondaryProfiles(context) } catch (e: Throwable) { emptyList() }
         val logGapResult = try { analyzeUsageLogGap(context) } catch (e: Throwable) { LogGapResult(false, 0, "Log analysis unavailable") }
         val factoryResetResult = try { detectFactoryReset(context) } catch (e: Throwable) { FactoryResetResult(false, 0, emptyList(), "Check unavailable") }
 
@@ -152,21 +153,11 @@ object TamperDetector {
 
         // Check PATH via 'which su' (bounded with timeout so it never hangs)
         for (cmd in listOf(arrayOf("/system/xbin/which", "su"), arrayOf("which", "su"))) {
-<<<<<<< HEAD
-            try {
-                val output = runCommand(*cmd).first
-                if (output.isNotBlank()) {
-                    rootSignals.add("Executed 'which su' -> found $output")
-                    break
-                }
-            } catch (e: Throwable) { }
-=======
             val res = runCommandWithTimeout(cmd, 1500L)
             if (res.stdout.isNotBlank()) {
                 rootSignals.add("Executed 'which su' -> found ${res.stdout.trim()}")
                 break
             }
->>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
         }
 
         // Check /data/adb/modules
@@ -312,24 +303,6 @@ object TamperDetector {
 
         // Probe D: Execute 'getenforce' safely with timeout, checking stdout AND stderr
         var getenforceBlocked = false
-<<<<<<< HEAD
-        try {
-            val (outAll, errAll) = runCommand("getenforce")
-            val out = outAll.lineSequence().firstOrNull()?.trim() ?: ""
-            val err = errAll.lineSequence().firstOrNull()?.trim() ?: ""
-            if (out.equals("Permissive", ignoreCase = true)) {
-                return "PERMISSIVE ⚠️ (Security policies disabled)"
-            }
-            if (out.equals("Enforcing", ignoreCase = true)) {
-                return "Enforcing ✅ (Standard secure mode)"
-            }
-            if (err.contains("Permission denied", ignoreCase = true) ||
-                err.contains("Couldn't get", ignoreCase = true)
-            ) {
-                getenforceBlocked = true
-            }
-        } catch (e: Throwable) {
-=======
         val enforceRes = runCommandWithTimeout(arrayOf("getenforce"), 1500L)
         val out = enforceRes.stdout.trim()
         val err = enforceRes.stderr.trim()
@@ -343,7 +316,6 @@ object TamperDetector {
             err.contains("Permission denied", ignoreCase = true) ||
             err.contains("Couldn't get", ignoreCase = true)
         ) {
->>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
             getenforceBlocked = true
         }
 
@@ -441,39 +413,33 @@ object TamperDetector {
             if (!value.isNullOrBlank()) return value.trim()
         } catch (e: Throwable) { }
 
-<<<<<<< HEAD
-        return try {
-            runCommand("getprop", propName).first.lineSequence().firstOrNull()?.trim() ?: ""
-        } catch (e: Throwable) {
-            ""
-        }
-=======
         val res = runCommandWithTimeout(arrayOf("getprop", propName), 1500L)
         return res.stdout.lineSequence().firstOrNull()?.trim() ?: ""
->>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
     }
 
     /**
-     * Runs a short command with a timeout and always cleans the process up.
-     * (The old code never waited for or destroyed its child processes, and a hung command
-     * would block the scan forever.) Returns stdout to stderr, both empty on any failure.
+     * Detects Dual Apps / Work Profiles / Second Spaces (multiple Android user profiles)
+     * which can be used to isolate or hide cloned apps from the primary profile.
      */
-    private fun runCommand(vararg cmd: String): Pair<String, String> {
-        var process: Process? = null
-        return try {
-            process = ProcessBuilder(*cmd).start()
-            if (!process.waitFor(2, java.util.concurrent.TimeUnit.SECONDS)) {
-                process.destroyForcibly()
-                return Pair("", "")
+    private fun detectSecondaryProfiles(context: Context): List<String> {
+        val signals = mutableListOf<String>()
+        try {
+            val um = context.getSystemService(Context.USER_SERVICE) as? UserManager
+            val profiles = um?.userProfiles
+            if (profiles != null && profiles.size > 1) {
+                signals.add("👥 Multiple Android User/Work Profiles active (${profiles.size} profiles — Dual Apps / Work Space possible)")
             }
-            val out = process.inputStream.bufferedReader().readText().trim()
-            val err = process.errorStream.bufferedReader().readText().trim()
-            Pair(out, err)
-        } catch (e: Throwable) {
-            Pair("", "")
-        } finally {
-            try { process?.destroy() } catch (e: Throwable) { }
+        } catch (_: Throwable) { }
+
+        val knownCloneUserDirs = listOf("/data/user/999", "/data/user/10", "/data/user/11", "/data/user/12")
+        for (dir in knownCloneUserDirs) {
+            try {
+                if (File(dir).exists()) {
+                    signals.add("👥 Secondary user data partition present ($dir — Second Space / Dual App)")
+                }
+            } catch (_: Throwable) { }
         }
+        return signals
     }
 
     // ─── 5. Detect Suspicious Installed Apps ─────────────────────────────────

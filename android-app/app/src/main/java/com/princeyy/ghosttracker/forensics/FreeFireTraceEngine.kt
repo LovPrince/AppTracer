@@ -97,11 +97,6 @@ object FreeFireTraceEngine {
 
         val prefs = context.getSharedPreferences(PREFS_TRACE, Context.MODE_PRIVATE)
         val lastPolledTs = prefs.getLong(KEY_LAST_SEEN_TS, 0L)
-        val queryStart = if (lastPolledTs > now - TimeUnit.HOURS.toMillis(6) && lastPolledTs > 0L) {
-            lastPolledTs - 2000L
-        } else {
-            now - TimeUnit.MINUTES.toMillis(30)
-        }
 
         val installedTargets = mutableMapOf<String, Boolean>()
         for (pkg in TARGET_GAMES.keys) {

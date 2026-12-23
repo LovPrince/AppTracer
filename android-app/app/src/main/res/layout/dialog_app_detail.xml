@@ -44,8 +44,8 @@
                 <TextView
                     android:id="@+id/tvDetailPackage"
                     android:layout_width="match_parent"
-                    android:textIsSelectable="true"
                     android:layout_height="wrap_content"
+                    android:textIsSelectable="true"
                     android:textColor="@color/text_secondary"
                     android:textSize="12sp"
                     android:text="com.example.package" />
@@ -182,13 +182,8 @@
                 android:id="@+id/tvDetailLastUsedLabel"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:id="@+id/tvDetailLastUsedLabel"
                 android:layout_weight="1"
-<<<<<<< HEAD
-                android:text="📅 Last used"
-=======
                 android:text="📅 Last Used"
->>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
                 android:textColor="@color/text_secondary"
                 android:textSize="13sp" />
             <TextView
@@ -228,6 +223,30 @@
                 android:text="2026-10-10 11:20:00" />
         </LinearLayout>
 
+        <!-- High-Risk Permissions Audit Section -->
+        <TextView
+            android:id="@+id/tvDetailPermissionsHeader"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="⚠️ HIGH-RISK PERMISSIONS AUDIT"
+            android:textColor="@color/princeyy_gold"
+            android:textSize="11sp"
+            android:textStyle="bold"
+            android:letterSpacing="0.08"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/tvDetailPermissions"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_search_field"
+            android:padding="10dp"
+            android:textColor="@color/text_secondary"
+            android:textSize="11sp"
+            android:visibility="gone" />
+
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"
@@ -235,7 +254,7 @@
             android:layout_marginBottom="16dp"
             android:background="@color/bg_card_stroke" />
 
-        <!-- Feature 1: Forensic Launch Timeline Breakdown -->
+        <!-- Forensic Launch Timeline Breakdown -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"

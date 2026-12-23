@@ -6,13 +6,10 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/bg_main"
-<<<<<<< HEAD
     android:clickable="true"
     android:focusable="true"
-=======
     android:clipToPadding="false"
     android:fitsSystemWindows="true"
->>>>>>> 3a36aef (feat: Complete overhaul - real-time uninstalled app receiver, multi-format export, forensic analytics dashboard, tamper engine 2.0 & keygen suite)
     android:fillViewport="true">
 
     <LinearLayout
@@ -96,7 +93,7 @@
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnCopyHwid"
                     android:layout_width="match_parent"
-                    android:layout_height="42dp"
+                    android:layout_height="48dp"
                     android:layout_marginTop="10dp"
                     android:backgroundTint="@color/bg_chip"
                     android:text="📋 Copy Device HWID"
@@ -206,7 +203,7 @@
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnActivateKey"
                     android:layout_width="match_parent"
-                    android:layout_height="46dp"
+                    android:layout_height="48dp"
                     android:layout_marginTop="12dp"
                     android:backgroundTint="@color/primary"
                     android:text="🔓 Activate &amp; Unlock GhostTrack"
